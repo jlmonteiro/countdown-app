@@ -63,4 +63,4 @@ Designs may use only what `ui.Style` can express: padding, background, hover bac
 | Dark only | `ui.app.run` is dark by default; a light theme is unverified and doubles design work |
 | One resizable layout | Right size of flexibility for a desktop utility; avoids a second layout |
 | Built-in faces (not slots) | Native `Style.font` exposes faces, not `Display`/`Numeric`; no bundled fonts or licensing; custom fonts can be added later. Corrected 2026-12-30 after reading the `ui` source |
-| Per-countdown colors rejected | Would add a color field to the approved data model and risk a busy dashboard |
+| Per-countdown colors rejected (REVERSED 2026-12-30 for curated designs, see [designs spec](2026-12-30-countdown-app-designs.md)) | Would add a color field to the approved data model and risk a busy dashboard. Reversed: a single `design` id chosen from a curated, contrast-checked list addresses both concerns |
