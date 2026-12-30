@@ -17,14 +17,14 @@ Goals:
 Non-goals (v1):
 
 - Exporting or importing many countdowns at once, or whole-file backup.
-- Files, share links, URL schemes (no native file dialog found in `ui`; URL-scheme registration unsupported as far as we know).
+- Files, share links, URL schemes (files are feasible, see §3 and §8, but not needed for v1; URL-scheme registration is unsupported as far as we know).
 - Sharing with people who don't have the app (the share image in the designs spec is the answer to that).
 - Live sync or updates after sharing.
 
 ## 3. Approaches
 
 - **A. Clipboard share code (chosen).** Needs only the clipboard, which `ui` exposes. Reuses the codec and validation.
-- **B. `.countdown` file.** Needs a native open/save dialog; none found in `ui`. Rejected for now. Revisit if a dialog appears.
+- **B. `.countdown` file.** `ui.desktop` provides native open/save dialogs (`open_files`, `save_file`), so this is feasible (an earlier version of this spec wrongly said no dialog existed). Not chosen: a code pastes straight into a chat, a file has to be attached. Candidate follow-up for "export all".
 - **C. `countdown://` link.** Needs OS URL-scheme registration. Rejected.
 
 ## 4. Code format
@@ -77,8 +77,25 @@ Non-goals (v1):
 - Prefix-only versioning (`cd1:`), no checksum. A truncated paste fails JSON/base64 decoding and reports "damaged".
 - Button placement: Copy in the edit modal, Paste in the create modal.
 
-## 8. Open items (unverified)
+## 8. Spike results (2026-12-30, Blood 0.0.28, macOS)
 
-- Whether `std` has base64url, or we write it in `core` (small, testable).
-- Clipboard read and write behaviour in practice. The host has deferred-clipboard paths, so the read may be asynchronous. Needs a spike like the earlier gradient and glyph ones.
-- Exact modal layout. To be mocked in FigCraft (Copy button in the edit modal, Paste in the create modal, inline error state). Per the design rule, other edge states wait until the build reaches them.
+Throwaway project `/tmp/share-spike` (not in the repo). Verified by running it:
+
+- **Base64.** `std.enc.base64_str(bytes, Base64.UrlNoPad)` and `base64_decode_vec_with(bytes, Base64.UrlNoPad, mode)` exist in `std`; no code to write. A sample countdown (with `é` and `★` in the title) encodes to a 106-character code and round-trips exactly.
+- **Standard base64 input.** `Base64Mode.Lenient` accepts a standard-alphabet code with `=` padding; `Strict` rejects it ("malformed"). Decode in **Lenient** mode.
+- **Surrounding whitespace.** Trimming handles leading spaces and a trailing newline.
+- **Bad input.** A missing prefix, junk characters and an empty body each return an error value, with no trap. Caveat: an empty body decodes to an empty string (core must reject it), and a **truncated** code decodes to a truncated JSON string without a base64 error. Base64 has no checksum, so "damaged" must come from the JSON decode failing, and that path is not yet tested.
+- **Clipboard text.** `ui.Window.clipboard_write(text)` and `clipboard_read()` work on macOS: a write was read back identical, and `pbpaste` showed the same string.
+
+What this changes in the design:
+
+- **The clipboard is not reachable from `ui.app.run`.** `ui.Effect` has no clipboard effect, and the `on` function there has no window. Clipboard calls live on `ui.Window`, which needs `needs { ui.WindowHost }`.
+- **Workable path:** open the window with `ui.Window.open`, create a `ui.Scene`, and call `Window.run_with(scene, state, wait_ms, draw, on)`, putting a `window.clone()` in the state. This compiled with an `on` declared `needs { ui.WindowHost }` (`blood check` passes). **Not run:** whether the `on` handler actually works at runtime inside the loop. The clipboard calls above ran from `main`, not from a button.
+- **Consequence for `app`:** the app must use `run_with` rather than `ui.app.run` (multi-window `ui.app` has no clipboard path). The main spec §6.2/§7 assumed `ui.app.run`; update it when the plan is written.
+- **Fallback if `run_with` misbehaves:** import by pasting into a `TextField` with the native Cmd+V (no API needed), and export by showing the code in a selectable field for Cmd+C.
+
+## 9. Open items (unverified)
+
+- Clipboard calls from a button press inside `run_with` (needs an interactive check).
+- JSON decode failure on a truncated code (core, not spiked).
+- Exact modal layout is mocked in FigCraft (`Create modal`, `Create modal / import error`, `Edit modal`); a "Copied" confirmation and the Delete button are not yet designed.
