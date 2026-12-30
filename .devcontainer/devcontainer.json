@@ -1,0 +1,12 @@
+{
+  "name": "countdown-app (Blood)",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "remoteUser": "dev",
+  "remoteEnv": {
+    "PATH": "/home/dev/.blood/bin:${containerEnv:PATH}"
+  },
+  "postCreateCommand": "blood --version || true"
+}

@@ -1,0 +1,38 @@
+#!/usr/bin/env sh
+set -eu
+
+msg_file="${1:-}"
+if [ -z "$msg_file" ] || [ ! -f "$msg_file" ]; then
+  echo "commit-msg: missing commit message file" >&2
+  exit 1
+fi
+
+# Extract non-comment lines
+cleaned=$(grep -v '^#' "$msg_file" || true)
+subject=$(printf '%s\n' "$cleaned" | head -n 1)
+
+if [ -z "$subject" ]; then
+  echo "commit-msg: empty commit message" >&2
+  exit 1
+fi
+
+# Reject forbidden trailers
+if printf '%s\n' "$cleaned" | grep -qiE '^(Co-Authored-By|Claude-Session|Gemini-Session):'; then
+  echo "commit-msg: commit message must not contain Co-Authored-By or session trailers" >&2
+  exit 1
+fi
+
+# Allow git-generated merge commits
+case "$subject" in
+  Merge\ *)
+    exit 0
+    ;;
+esac
+
+# Enforce Conventional Commits: <type>(<optional-scope>)<!>: <description>
+if ! printf '%s\n' "$subject" | grep -qE '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?(!)?: .+'; then
+  echo "commit-msg: invalid commit subject: '$subject'" >&2
+  echo "Expected Conventional Commits format: <type>(<optional-scope>): <description>" >&2
+  echo "Allowed types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert" >&2
+  exit 1
+fi
