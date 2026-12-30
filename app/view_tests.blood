@@ -257,3 +257,49 @@ test "enter does not save while the delete confirmation is pending" {
         _ => assert false
     }
 }
+
+fn count_text(scene: ui.Scene<Msg>, needle: str) -> u64 {
+    let bytes = scene.slab.v.decl.bytes
+    let needle_bytes = std.bytes.of_str(needle)
+    if needle_bytes.len() == 0u64 || bytes.len() < needle_bytes.len() { return 0u64 }
+    let n = 0u64
+    let i = 0u64
+    let limit = bytes.len() - needle_bytes.len()
+    while i <= limit {
+        let j = 0u64
+        let matched = true
+        while j < needle_bytes.len() {
+            if bytes[i + j] != needle_bytes[j] {
+                matched = false
+                break
+            }
+            j += 1u64
+        }
+        if matched {
+            n += 1u64
+            i += needle_bytes.len()
+        } else {
+            i += 1u64
+        }
+    }
+    n
+}
+
+test "a lone hero has exactly one Edit button" {
+    let st = State.new(test_now()?)
+    st.items.push(make_cd("1", "Trip", 2027i32, 1u8, 10u8, Option.None, false, false, "dusk")?)
+    let scene = render_at(st, 960.0, 640.0)
+    assert count_text(scene, "Edit") == 1u64
+}
+
+test "every shown countdown has an Edit button, spotlight cards included" {
+    let st = State.new(test_now()?)
+    st.items.push(make_cd("1", "First", 2027i32, 1u8, 10u8, Option.None, false, false, "dusk")?)
+    st.items.push(make_cd("2", "Second", 2027i32, 2u8, 10u8, Option.None, false, false, "ember")?)
+    st.items.push(make_cd("3", "Third", 2027i32, 3u8, 10u8, Option.None, false, false, "slate")?)
+    st.items.push(make_cd("4", "Fourth", 2027i32, 4u8, 10u8, Option.None, false, false, "dusk")?)
+    st.items.push(make_cd("5", "Fifth", 2027i32, 5u8, 10u8, Option.None, false, false, "slate")?)
+    // hero + 3 spotlight cards + 1 list row
+    let scene = render_at(st, 960.0, 640.0)
+    assert count_text(scene, "Edit") == 5u64
+}

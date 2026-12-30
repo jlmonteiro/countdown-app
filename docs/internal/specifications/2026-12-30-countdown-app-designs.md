@@ -86,7 +86,7 @@ All designs use `ink #F4F4F5`, `ink_quiet #E4E4E7`, `chip #00000040` (black 25%,
 ### 5.4 Screens
 
 - **Hero:** background = design; numeral left (steps by digit count as in the UX strategy; the word "Today" uses the 5-digit size); title top-left, ★ ↻ top-right, date bottom-left. Timed countdowns show a right-hand column of three chips (`hrs`, `min`, `sec`, tabular mono). All-day countdowns omit the column and the numeral can use the space.
-- **Spotlight cards (280 pt column):** the same design, no chips: title, date, count and unit.
+- **Spotlight cards (280 pt column):** the same design, no chips: title, date, count and unit, plus a small Edit button beside the date (added after the first build, when delete was hard to reach; the mockups in `docs/design/` do not show it yet).
 - **List rows:** unchanged, flat.
 - **Modal:** a "Design" field under Title: a row of tiles, one per available design, each a small gradient swatch with its name; the selected tile has a 2 pt accent border. Arrow keys move selection, Tab/focus follow `ui` defaults. Not yet mocked (see §8).
 - **Empty state:** unchanged.
