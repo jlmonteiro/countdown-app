@@ -1,5 +1,11 @@
 namespace app
 
+pub fn apply_save_result(mut s: State, ok: bool) {
+    if !ok {
+        s.banner = Option.Some(SAVE_ERR_BANNER)
+    }
+}
+
 pub fn reduce(mut s: State, move msg: Msg) -> Effect {
     match move msg {
         .Tick => Effect.None

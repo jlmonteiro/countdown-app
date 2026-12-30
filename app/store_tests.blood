@@ -1,0 +1,146 @@
+namespace app
+
+fn make_cd(id: str, title: str, y: i32, m: std.time.Month, d: std.time.Day, time: Option<std.time.TimeOfDay>, yearly: bool, fav: bool, design: str) -> core.Countdown fails { std.Malformed } {
+    core.Countdown {
+        id: id.clone(),
+        title: title.clone(),
+        date: std.time.date(y, m, d)?,
+        time: time,
+        repeats_yearly: yearly,
+        favorite: fav,
+        design: design.clone(),
+    }
+}
+
+test "round trip" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let td = std.r#test.TempDir.new()?
+        defer td.close_quiet()
+        let dir = "${td.path()}/countdown-app"
+
+        let items = Vec.new<core.Countdown>()
+        items.push(make_cd("a", "Trip", 2027i32, 2u8, 15u8, Option.Some(std.time.TimeOfDay { hour: 9u8, minute: 30u8, second: 0u8, nano: 0u32 }), false, true, "dusk")?)
+        items.push(make_cd("b", "Birthday", 1990i32, 7u8, 4u8, Option.None, true, false, "ember")?)
+        items.push(make_cd("c", "Launch", 2027i32, 11u8, 1u8, Option.None, false, false, "slate")?)
+
+        save(dir, items.view_of())?
+        let loaded = load(dir)
+        assert loaded.banner == Option.None
+        assert loaded.items == items
+    }
+}
+
+test "missing file loads empty" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let td = std.r#test.TempDir.new()?
+        defer td.close_quiet()
+        let loaded = load("${td.path()}/missing-dir")
+        assert loaded.banner == Option.None
+        assert loaded.items.len() == 0u64
+    }
+}
+
+test "creates the directory on first save" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let td = std.r#test.TempDir.new()?
+        defer td.close_quiet()
+        let dir = "${td.path()}/new-countdown-app"
+        let items = Vec.new<core.Countdown>()
+        save(dir, items.view_of())?
+        let loaded = load(dir)
+        assert loaded.banner == Option.None
+        assert loaded.items.len() == 0u64
+    }
+}
+
+test "corrupt file is kept as bak and not overwritten" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let td = std.r#test.TempDir.new()?
+        defer td.close_quiet()
+        let dir = "${td.path()}/countdown-app"
+        std.sys.Fs.create_dir(dir)?
+        let file = "${dir}/countdowns.json"
+        let bak = "${dir}/countdowns.json.bak"
+        let raw = "{not json"
+        std.sys.Fs.write_atomic(file, std.bytes.of_str(raw).view_of())?
+
+        let loaded = load(dir)
+        assert loaded.items.len() == 0u64
+        assert loaded.banner == Option.Some(READ_ERR_BANNER)
+
+        let bak_bytes = std.sys.Fs.read_regular_bounded(bak, 1024u64 * 1024u64)?
+        assert bak_bytes.into_str()? == raw
+        let orig_bytes = std.sys.Fs.read_regular_bounded(file, 1024u64 * 1024u64)?
+        assert orig_bytes.into_str()? == raw
+    }
+}
+
+test "unknown version is kept as bak" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let td = std.r#test.TempDir.new()?
+        defer td.close_quiet()
+        let dir = "${td.path()}/countdown-app"
+        std.sys.Fs.create_dir(dir)?
+        let file = "${dir}/countdowns.json"
+        let bak = "${dir}/countdowns.json.bak"
+        let raw = "{\"version\":2,\"countdowns\":[]}"
+        std.sys.Fs.write_atomic(file, std.bytes.of_str(raw).view_of())?
+
+        let loaded = load(dir)
+        assert loaded.items.len() == 0u64
+        assert loaded.banner == Option.Some(READ_ERR_BANNER)
+        let bak_bytes = std.sys.Fs.read_regular_bounded(bak, 1024u64 * 1024u64)?
+        assert bak_bytes.into_str()? == raw
+    }
+}
+
+test "empty file" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let td = std.r#test.TempDir.new()?
+        defer td.close_quiet()
+        let dir = "${td.path()}/countdown-app"
+        std.sys.Fs.create_dir(dir)?
+        let file = "${dir}/countdowns.json"
+        let bak = "${dir}/countdowns.json.bak"
+        std.sys.Fs.write_atomic(file, std.bytes.of_str("").view_of())?
+
+        let loaded = load(dir)
+        assert loaded.items.len() == 0u64
+        assert loaded.banner == Option.Some(READ_ERR_BANNER)
+        let bak_bytes = std.sys.Fs.read_regular_bounded(bak, 1024u64 * 1024u64)?
+        assert bak_bytes.into_str()? == ""
+    }
+}
+
+test "five favorites file is rejected like corrupt" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let td = std.r#test.TempDir.new()?
+        defer td.close_quiet()
+        let dir = "${td.path()}/countdown-app"
+        std.sys.Fs.create_dir(dir)?
+        let file = "${dir}/countdowns.json"
+        let bak = "${dir}/countdowns.json.bak"
+        let raw = "{\"version\":1,\"countdowns\":[{\"id\":\"1\",\"title\":\"A\",\"date\":\"2027-01-01\",\"repeats_yearly\":false,\"favorite\":true},{\"id\":\"2\",\"title\":\"B\",\"date\":\"2027-01-01\",\"repeats_yearly\":false,\"favorite\":true},{\"id\":\"3\",\"title\":\"C\",\"date\":\"2027-01-01\",\"repeats_yearly\":false,\"favorite\":true},{\"id\":\"4\",\"title\":\"D\",\"date\":\"2027-01-01\",\"repeats_yearly\":false,\"favorite\":true},{\"id\":\"5\",\"title\":\"E\",\"date\":\"2027-01-01\",\"repeats_yearly\":false,\"favorite\":true}]}"
+        std.sys.Fs.write_atomic(file, std.bytes.of_str(raw).view_of())?
+
+        let loaded = load(dir)
+        assert loaded.items.len() == 0u64
+        assert loaded.banner == Option.Some(READ_ERR_BANNER)
+        let bak_bytes = std.sys.Fs.read_regular_bounded(bak, 1024u64 * 1024u64)?
+        assert bak_bytes.into_str()? == raw
+    }
+}
+
+test "save into a missing parent fails with an error value" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let td = std.r#test.TempDir.new()?
+        defer td.close_quiet()
+        let dir = "${td.path()}/no-such-parent/countdown-app"
+        let items = Vec.new<core.Countdown>()
+        let ok = match try save(dir, items.view_of()) {
+            .Ok(_) => true
+            .Err(_) => false
+        }
+        assert !ok
+    }
+}

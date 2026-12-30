@@ -19,3 +19,11 @@ test "dismiss banner clears it" {
     assert eff == Effect.None
     assert s.banner == Option.None
 }
+
+test "save failure sets the banner" {
+    let s = State.new(sample_now()?)
+    apply_save_result(mut s, false)
+    assert s.banner == Option.Some(SAVE_ERR_BANNER)
+    apply_save_result(mut s, true)
+    assert s.banner == Option.Some(SAVE_ERR_BANNER)
+}

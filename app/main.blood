@@ -1,13 +1,19 @@
 namespace app
 
-fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> needs { ui.WindowHost, std.sys.Clock } {
+fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Clock } {
     if (try now_local()) is .Ok(dt) {
         s.now = dt
     }
     let eff = reduce(mut s, move msg)
     match move eff {
         .None => ()
-        .Save => ()
+        .Save => {
+            let ok = match try save(data_dir(), s.items.view_of()) {
+                .Ok(_) => true
+                .Err(_) => false
+            }
+            apply_save_result(mut s, ok)
+        }
         .CopyText { .. } => ()
         .ReadClipboard => ()
     }
@@ -16,8 +22,8 @@ fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> need
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.SystemFs, std.sys.SystemEnv, std.sys.Clock.Live } {
-        let _ = data_dir()
         let now = now_local() catch { std.sys.IoError { .. } => return 2u8 }
+        let loaded = load(data_dir())
         let win = ui.Window.open(
             960.0,
             640.0,
@@ -27,6 +33,8 @@ pub fn main() -> u8 {
         )
         let scene = ui.Scene.open<Msg>(256u64, 960.0, 640.0)
         let st = State.new(now)
+        st.items = loaded.items
+        st.banner = loaded.banner
         st.window = win.clone()
         win.run_with(
             mut scene,
