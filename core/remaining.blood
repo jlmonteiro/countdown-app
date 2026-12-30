@@ -1,0 +1,39 @@
+namespace core
+
+/// What a countdown shows. All-day counts calendar days and carries no clock;
+/// timed is the exact wall-clock duration split into parts.
+@derive(Eq, Show)
+pub enum Remaining {
+    AllDay { days: i64 },
+    Timed { days: i64, hours: i64, minutes: i64, seconds: i64 },
+    Passed,
+}
+
+/// Seconds from `now` to the occurrence instant (an all-day countdown counts to 00:00
+/// of its date, so on the day itself the value is zero or negative). `None` when passed.
+/// Wall-clock fields only: DST and time zones are not modeled.
+pub fn seconds_until(c: Countdown, now: std.time.DateTime) -> Option<i64> {
+    match next_occurrence(c, now) {
+        .At { at } => Option.Some(wall_secs(at) - wall_secs(now))
+        .Passed => Option.None
+    }
+}
+
+pub fn remaining(c: Countdown, now: std.time.DateTime) -> Remaining {
+    match next_occurrence(c, now) {
+        .Passed => Remaining.Passed
+        .At { at } => {
+            if c.time.is_none() {
+                Remaining.AllDay { days: std.time.days_from_civil(at.date) - std.time.days_from_civil(now.date) }
+            } else {
+                let total = wall_secs(at) - wall_secs(now)
+                Remaining.Timed {
+                    days: total / 86400i64,
+                    hours: (total % 86400i64) / 3600i64,
+                    minutes: (total % 3600i64) / 60i64,
+                    seconds: total % 60i64,
+                }
+            }
+        }
+    }
+}

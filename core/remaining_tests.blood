@@ -1,0 +1,73 @@
+namespace core
+
+fn n() -> std.time.DateTime fails { std.Malformed } {
+    at(2027i32, 3u8, 10u8, 23u8, 0u8, 0u8)?
+}
+
+fn timed(y: i32, m: u8, d: u8, h: u8, mi: u8, s: u8) -> Countdown fails { std.Malformed } {
+    cd(day(y, m, d)?, Option.Some(hms(h, mi, s)), false)
+}
+
+test "all-day tomorrow is 1 day, today is 0" {
+    let tomorrow = cd(day(2027i32, 3u8, 11u8)?, Option.None, false)
+    let today = cd(day(2027i32, 3u8, 10u8)?, Option.None, false)
+    assert remaining(tomorrow, n()?) == Remaining.AllDay { days: 1i64 }
+    assert remaining(today, n()?) == Remaining.AllDay { days: 0i64 }
+}
+
+test "timed one hour away across midnight is not 1 day" {
+    let c = timed(2027i32, 3u8, 11u8, 0u8, 0u8, 0u8)?
+    assert remaining(c, n()?) == Remaining.Timed { days: 0i64, hours: 1i64, minutes: 0i64, seconds: 0i64 }
+}
+
+test "timed parts" {
+    let c = timed(2027i32, 3u8, 12u8, 1u8, 2u8, 3u8)?
+    assert remaining(c, n()?) == Remaining.Timed { days: 1i64, hours: 2i64, minutes: 2i64, seconds: 3i64 }
+}
+
+test "exactly at target, one second before, one second after" {
+    let c = timed(2027i32, 3u8, 10u8, 23u8, 0u8, 0u8)?
+    assert remaining(c, n()?) == Remaining.Timed { days: 0i64, hours: 0i64, minutes: 0i64, seconds: 0i64 }
+    assert remaining(c, at(2027i32, 3u8, 10u8, 22u8, 59u8, 59u8)?) == Remaining.Timed { days: 0i64, hours: 0i64, minutes: 0i64, seconds: 1i64 }
+    assert remaining(c, at(2027i32, 3u8, 10u8, 23u8, 0u8, 1u8)?) == Remaining.Passed
+}
+
+test "passed one-off is Passed and has no seconds" {
+    let c = cd(day(2027i32, 3u8, 1u8)?, Option.None, false)
+    assert remaining(c, n()?) == Remaining.Passed
+    assert seconds_until(c, n()?) == Option.None
+}
+
+test "timed parts recombine and all-day never carries a clock" (seed: u64, mut t: std.Tape) {
+    let y = (2020u64 + t.pick(15u64)).to_i32()
+    let m = (1u64 + t.pick(12u64)).to_u8()
+    let d = (1u64 + t.pick(28u64)).to_u8()
+    let h = t.pick(24u64).to_u8()
+    let mi = t.pick(60u64).to_u8()
+    let s = t.pick(60u64).to_u8()
+    let ny = (2020u64 + t.pick(15u64)).to_i32()
+    let nm = (1u64 + t.pick(12u64)).to_u8()
+    let nd = (1u64 + t.pick(28u64)).to_u8()
+    let now = at(ny, nm, nd, t.pick(24u64).to_u8(), t.pick(60u64).to_u8(), t.pick(60u64).to_u8())?
+    let yearly = t.pick(2u64) == 1u64
+    let tc = Countdown { repeats_yearly: yearly, ..timed(y, m, d, h, mi, s)? }
+    match remaining(tc, now) {
+        .Timed { days, hours, minutes, seconds } => {
+            assert hours >= 0i64 && hours < 24i64 && minutes >= 0i64 && minutes < 60i64 && seconds >= 0i64 && seconds < 60i64 && days >= 0i64
+            assert seconds_until(tc, now) == Option.Some(days * 86400i64 + hours * 3600i64 + minutes * 60i64 + seconds)
+        }
+        .AllDay { days } => { assert false }
+        .Passed => { assert seconds_until(tc, now) == Option.None }
+    }
+    let ac = Countdown { repeats_yearly: yearly, ..cd(day(y, m, d)?, Option.None, false) }
+    match remaining(ac, now) {
+        .Timed { days, hours, minutes, seconds } => { assert false }
+        .AllDay { days } => { assert days >= 0i64 }
+        .Passed => { assert next_occurrence(ac, now) == Occurrence.Passed }
+    }
+}
+
+test "remaining agrees with next_occurrence about passed" {
+    let c = timed(2027i32, 3u8, 10u8, 22u8, 0u8, 0u8)?
+    assert (remaining(c, n()?) == Remaining.Passed) == (next_occurrence(c, n()?) == Occurrence.Passed)
+}
