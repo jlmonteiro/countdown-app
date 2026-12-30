@@ -1,0 +1,122 @@
+namespace core
+
+fn t0() -> std.time.DateTime fails { std.Malformed } {
+    at(2027i32, 3u8, 10u8, 12u8, 0u8, 0u8)?
+}
+
+/// All-day one-off on 2027-<m>-<d>.
+fn mk(id: str, m: u8, d: u8, fav: bool) -> Countdown fails { std.Malformed } {
+    Countdown { id: id.clone(), favorite: fav, ..cd(day(2027i32, m, d)?, Option.None, false) }
+}
+
+fn ids(v: [Countdown]) -> Vec<str> {
+    let out = Vec.new<str>()
+    loop (i: u64 = 0u64) {
+        if i >= v.len() { break }
+        out.push(v[i].id.clone())
+        continue(i + 1u64)
+    }
+    out
+}
+
+fn has(v: [str], id: str) -> bool {
+    loop (i: u64 = 0u64) {
+        if i >= v.len() { return false }
+        if v[i] == id { return true }
+        continue(i + 1u64)
+    }
+}
+
+test "favorites first then soonest" {
+    let items = Vec.new<Countdown>()
+    items.push(mk("f-late", 12u8, 1u8, true)?)
+    items.push(mk("n1", 3u8, 20u8, false)?)
+    items.push(mk("f-soon", 9u8, 1u8, true)?)
+    items.push(mk("n2", 3u8, 25u8, false)?)
+    items.push(mk("n3", 4u8, 1u8, false)?)
+    items.push(mk("n4", 5u8, 1u8, false)?)
+    items.push(mk("n5", 6u8, 1u8, false)?)
+    assert ids(spotlight(items, t0()?)) == "f-soon,f-late,n1,n2".split(",")
+}
+
+test "spotlight is capped at 4 and may be smaller" {
+    let few = Vec.new<Countdown>()
+    few.push(mk("a", 4u8, 1u8, false)?)
+    few.push(mk("b", 5u8, 1u8, false)?)
+    few.push(mk("c", 6u8, 1u8, false)?)
+    assert spotlight(few, t0()?).len() == 3u64
+    few.push(mk("d", 7u8, 1u8, false)?)
+    few.push(mk("e", 8u8, 1u8, false)?)
+    assert spotlight(few, t0()?).len() == 4u64
+}
+
+test "passed one-offs are excluded from the spotlight and last in others" {
+    let items = Vec.new<Countdown>()
+    items.push(mk("old-b", 1u8, 1u8, false)?)
+    items.push(mk("old-a", 2u8, 1u8, true)?)
+    items.push(mk("s1", 4u8, 1u8, false)?)
+    items.push(mk("s2", 5u8, 1u8, false)?)
+    items.push(mk("s3", 6u8, 1u8, false)?)
+    items.push(mk("s4", 7u8, 1u8, false)?)
+    items.push(mk("s5", 8u8, 1u8, false)?)
+    assert ids(spotlight(items, t0()?)) == "s1,s2,s3,s4".split(",")
+    assert ids(others(items, t0()?)) == "s5,old-a,old-b".split(",")
+}
+
+test "equal instants tie-break by id" {
+    let items = Vec.new<Countdown>()
+    items.push(mk("b", 4u8, 1u8, false)?)
+    items.push(mk("a", 4u8, 1u8, false)?)
+    assert ids(spotlight(items, t0()?)) == "a,b".split(",")
+}
+
+test "hero is the soonest of the spotlight, even when a non-favorite is sooner" {
+    let items = Vec.new<Countdown>()
+    items.push(mk("fav-late", 9u8, 1u8, true)?)
+    items.push(mk("soon", 3u8, 20u8, false)?)
+    let spot = spotlight(items, t0()?)
+    assert hero(spot, Option.None, t0()?) == Option.Some("soon")
+}
+
+test "pin wins when still in the spotlight, is ignored otherwise" {
+    let items = Vec.new<Countdown>()
+    items.push(mk("a", 4u8, 1u8, false)?)
+    items.push(mk("b", 5u8, 1u8, false)?)
+    let spot = spotlight(items, t0()?)
+    assert hero(spot, Option.Some("b"), t0()?) == Option.Some("b")
+    assert hero(spot, Option.Some("zzz"), t0()?) == Option.Some("a")
+}
+
+test "hero of nothing is nothing" {
+    let spot = Vec.new<Countdown>()
+    assert hero(spot, Option.None, t0()?) == Option.None
+}
+
+test "spotlight and others partition the input" (seed: u64, mut t: std.Tape) {
+    let n = t.pick(13u64)
+    let items = Vec.new<Countdown>()
+    let favs = 0u64
+    loop (i: u64 = 0u64) {
+        if i >= n { break }
+        let fav = favs < 4u64 && t.pick(2u64) == 1u64
+        if fav { favs += 1u64 }
+        let m = (1u64 + t.pick(12u64)).to_u8()
+        let d = (1u64 + t.pick(28u64)).to_u8()
+        let id = "id${i}"
+        items.push(mk(id, m, d, fav)?)
+        continue(i + 1u64)
+    }
+    let s = spotlight(items, t0()?)
+    let o = others(items, t0()?)
+    assert s.len() <= 4u64
+    assert s.len() + o.len() == items.len()
+    let si = ids(s)
+    let oi = ids(o)
+    loop (i: u64 = 0u64) {
+        if i >= items.len() { break }
+        let id = items[i].id.clone()
+        assert has(si, id) != has(oi, id)
+        if has(si, id) { assert next_occurrence(items[i], t0()?) != Occurrence.Passed }
+        continue(i + 1u64)
+    }
+}

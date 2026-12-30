@@ -1,0 +1,87 @@
+namespace core
+
+/// Orders by: not passed before passed, then seconds until the occurrence, then id.
+priv fn order(a: Countdown, b: Countdown, now: std.time.DateTime) -> Ordering {
+    let ka = seconds_until(a, now)
+    let kb = seconds_until(b, now)
+    match ka {
+        .Some(x) => match kb {
+            .Some(y) => {
+                let c = x.cmp(y)
+                if c == Ordering.Equal { a.id.cmp(b.id) } else { c }
+            }
+            .None => Ordering.Less
+        }
+        .None => match kb {
+            .Some(_) => Ordering.Greater
+            .None => a.id.cmp(b.id)
+        }
+    }
+}
+
+priv fn sorted(items: [Countdown], now: std.time.DateTime) -> Vec<Countdown> {
+    let out = Vec.new<Countdown>()
+    loop (i: u64 = 0u64) {
+        if i >= items.len() { break }
+        out.push(items[i].clone())
+        continue(i + 1u64)
+    }
+    out.sort_by { (a: Countdown, b: Countdown) -> Ordering => order(a, b, now) }
+    out
+}
+
+priv fn is_passed(c: Countdown, now: std.time.DateTime) -> bool {
+    seconds_until(c, now).is_none()
+}
+
+/// Up to 4 items: favorites first (soonest first), then the soonest non-favorites.
+/// Passed one-offs are never included.
+pub fn spotlight(items: [Countdown], now: std.time.DateTime) -> Vec<Countdown> {
+    let all = sorted(items, now)
+    let out = Vec.new<Countdown>()
+    loop (i: u64 = 0u64) {
+        if i >= all.len() || out.len() >= MAX_FAVORITES { break }
+        if all[i].favorite && !is_passed(all[i], now) { out.push(all[i].clone()) }
+        continue(i + 1u64)
+    }
+    loop (i: u64 = 0u64) {
+        if i >= all.len() || out.len() >= MAX_FAVORITES { break }
+        if !all[i].favorite && !is_passed(all[i], now) { out.push(all[i].clone()) }
+        continue(i + 1u64)
+    }
+    out
+}
+
+/// Everything not in the spotlight, soonest first, passed one-offs last.
+pub fn others(items: [Countdown], now: std.time.DateTime) -> Vec<Countdown> {
+    let spot = spotlight(items, now)
+    let all = sorted(items, now)
+    let out = Vec.new<Countdown>()
+    loop (i: u64 = 0u64) {
+        if i >= all.len() { break }
+        let inside = loop (j: u64 = 0u64) {
+            if j >= spot.len() { break false }
+            if spot[j].id == all[i].id { break true }
+            continue(j + 1u64)
+        }
+        if !inside { out.push(all[i].clone()) }
+        continue(i + 1u64)
+    }
+    out
+}
+
+/// The hero's id: the pin when it names a spotlight item, else the soonest spotlight item.
+pub fn hero(spot: [Countdown], pin: Option<str>, now: std.time.DateTime) -> Option<str> {
+    match pin {
+        .Some(p) => {
+            loop (i: u64 = 0u64) {
+                if i >= spot.len() { break }
+                if spot[i].id == p { return Option.Some(p.clone()) }
+                continue(i + 1u64)
+            }
+        }
+        .None => {}
+    }
+    let best = sorted(spot, now)
+    if best.is_empty() { Option.None } else { Option.Some(best[0u64].id.clone()) }
+}
