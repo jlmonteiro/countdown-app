@@ -9,6 +9,7 @@ UI design for this project is done in FigCraft through its MCP server (declared 
 - Colors are semantic roles bound to the `Color` variables (real values from `ui.Theme.dark()` and the `ui.tokens` ink table), not arbitrary hex values. The accent is red; danger is a pale red, so never rely on color alone for errors.
 - Type is a size plus a built-in face (`FACE_LIGHT`, `REGULAR`, `SEMIBOLD`, `TABULAR_MONO`, ...), bound to the `Type size` and `Type face` variables. Not the `Display`/`Numeric` slots. Use `TABULAR_MONO` for numerals that must not shift width. Stand-in fonts in FigCraft are fine.
 - Dark theme only. Reserve a 40 pt top inset under the macOS title bar.
+- Icons are Unicode text glyphs (★ ☆ ↻ ✓); verified to render on macOS in every face, unverified on Windows. Do not introduce an icon set.
 - One resizable layout, default 960x640. Do not design a compact layout.
 
 ## Files
