@@ -1,0 +1,96 @@
+namespace core
+
+fn file_err(text: str) -> Option<CodecError> {
+    match try decode_file(text) {
+        .Ok(_) => Option.None
+        .Err(e) => Option.Some(e)
+    }
+}
+
+fn item(id: str, fav: bool) -> str {
+    "{\"id\":\"${id}\",\"title\":\"T\",\"date\":\"2027-06-01\",\"repeats_yearly\":false,\"favorite\":${fav}}"
+}
+
+fn envelope(version: u64, items: str) -> str {
+    "{\"version\":${version},\"countdowns\":[${items}]}"
+}
+
+fn sample() -> Vec<Countdown> fails { std.Malformed } {
+    let l = Vec.new<Countdown>()
+    l.push(Countdown { id: "a", title: "Lisbon trip é ★", date: day(2027i32, 2u8, 15u8)?, time: Option.Some(hms(9u8, 5u8, 0u8)), repeats_yearly: false, favorite: true, design: "dusk" })
+    l.push(Countdown { id: "b", title: "Mum", date: day(1960i32, 2u8, 29u8)?, time: Option.None, repeats_yearly: true, favorite: false, design: "aurora-9" })
+    l
+}
+
+test "round trip keeps every field, including an unknown design id" {
+    let l = sample()?
+    assert decode_file(encode_file(l))? == l
+}
+
+test "empty list round trip" {
+    let l = Vec.new<Countdown>()
+    assert decode_file(encode_file(l))? == l
+}
+
+test "absent design decodes as slate, absent optional fields are fine" {
+    let l = decode_file(envelope(1u64, item("a", false)))?
+    assert l[0u64].design == "slate"
+    assert l[0u64].time == Option.None
+}
+
+test "unknown version" {
+    assert file_err(envelope(2u64, "")) == Option.Some(CodecError.UnknownVersion { found: 2u64 })
+}
+
+test "unknown extra fields are ignored" {
+    let text = "{\"version\":1,\"extra\":[1],\"countdowns\":[{\"id\":\"a\",\"title\":\"T\",\"date\":\"2027-06-01\",\"repeats_yearly\":false,\"favorite\":false,\"zzz\":null}]}"
+    assert decode_file(text)?.len() == 1u64
+}
+
+test "rule violations are Invalid" {
+    let five = "${item("a", true)},${item("b", true)},${item("c", true)},${item("d", true)},${item("e", true)}"
+    assert file_err(envelope(1u64, five)) == Option.Some(CodecError.Invalid { why: CoreError.TooManyFavorites })
+    assert file_err(envelope(1u64, "${item("a", false)},${item("a", false)}")) == Option.Some(CodecError.Invalid { why: CoreError.DuplicateId })
+    let blank = "{\"id\":\"a\",\"title\":\"  \",\"date\":\"2027-06-01\",\"repeats_yearly\":false,\"favorite\":false}"
+    assert file_err(envelope(1u64, blank)) == Option.Some(CodecError.Invalid { why: CoreError.TitleEmpty })
+    let bad_design = "{\"id\":\"a\",\"title\":\"T\",\"date\":\"2027-06-01\",\"repeats_yearly\":false,\"favorite\":false,\"design\":\"Bad Id\"}"
+    assert file_err(envelope(1u64, bad_design)) == Option.Some(CodecError.Invalid { why: CoreError.InvalidDesign })
+}
+
+test "an unparsable date or time is Malformed (a format error, not a rule violation)" {
+    let bad_date = "{\"id\":\"a\",\"title\":\"T\",\"date\":\"2027-02-30\",\"repeats_yearly\":false,\"favorite\":false}"
+    assert file_err(envelope(1u64, bad_date)) == Option.Some(CodecError.Malformed)
+    let bad_time = "{\"id\":\"a\",\"title\":\"T\",\"date\":\"2027-02-03\",\"time\":\"25:61\",\"repeats_yearly\":false,\"favorite\":false}"
+    assert file_err(envelope(1u64, bad_time)) == Option.Some(CodecError.Malformed)
+}
+
+test "not json and wrong shapes are Malformed" {
+    assert file_err("not json") == Option.Some(CodecError.Malformed)
+    assert file_err("{}") == Option.Some(CodecError.Malformed)
+    assert file_err("{\"version\":1,\"countdowns\":5}") == Option.Some(CodecError.Malformed)
+    assert file_err("") == Option.Some(CodecError.Malformed)
+}
+
+test "round trip any valid list" (seed: u64, mut t: std.Tape) {
+    let l = Vec.new<Countdown>()
+    let favs = 0u64
+    let n = t.pick(7u64)
+    loop (i: u64 = 0u64) {
+        if i >= n { break }
+        let fav = favs < 4u64 && t.pick(2u64) == 1u64
+        if fav { favs += 1u64 }
+        let time = if t.pick(2u64) == 1u64 { Option.Some(hms(t.pick(24u64).to_u8(), t.pick(60u64).to_u8(), 0u8)) } else { Option.None<std.time.TimeOfDay> }
+        let design = if t.pick(2u64) == 1u64 { "dusk" } else { "slate-2" }
+        l.push(Countdown {
+            id: "id${i}",
+            title: "Item ${i}",
+            date: day((1990u64 + t.pick(60u64)).to_i32(), (1u64 + t.pick(12u64)).to_u8(), (1u64 + t.pick(28u64)).to_u8())?,
+            time,
+            repeats_yearly: t.pick(2u64) == 1u64,
+            favorite: fav,
+            design: design.clone(),
+        })
+        continue(i + 1u64)
+    }
+    assert decode_file(encode_file(l))? == l
+}

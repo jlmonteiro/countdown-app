@@ -1,0 +1,117 @@
+namespace core
+
+@derive(Eq, Show)
+pub enum CodecError { Malformed, UnknownVersion { found: u64 }, Invalid { why: CoreError } }
+
+@derive(std.Json)
+priv struct WireHead { version: u64 }
+
+@derive(std.Json)
+priv struct WireItem {
+    id: str,
+    title: str,
+    date: str,
+    time: Option<str>,
+    repeats_yearly: bool,
+    favorite: bool,
+    design: Option<str>,
+}
+
+@derive(std.Json)
+priv struct WireFile { version: u64, countdowns: Vec<WireItem> }
+
+priv fn two(mut out: str, n: i64) {
+    if n < 10i64 { out.push("0") }
+    std.text.push_i64(mut out, n)
+}
+
+priv fn format_hhmm(t: std.time.TimeOfDay) -> str {
+    let out = ""
+    two(mut out, t.hour.to_i64())
+    out.push(":")
+    two(mut out, t.minute.to_i64())
+    out
+}
+
+priv fn digit(s: str, i: u64) -> Option<u8> {
+    let b = s.byte(i)
+    if b >= 48u8 && b <= 57u8 { Option.Some(b - 48u8) } else { Option.None }
+}
+
+/// "HH:MM" with both parts in range.
+priv fn parse_hhmm(s: str) -> Option<std.time.TimeOfDay> {
+    if s.len() != 5u64 || s.byte(2u64) != 58u8 { return Option.None }
+    let h1 = digit(s, 0u64)?
+    let h2 = digit(s, 1u64)?
+    let m1 = digit(s, 3u64)?
+    let m2 = digit(s, 4u64)?
+    let h = h1 * 10u8 + h2
+    let m = m1 * 10u8 + m2
+    if h > 23u8 || m > 59u8 { return Option.None }
+    Option.Some(std.time.TimeOfDay { hour: std.time.Hour(h), minute: std.time.Minute(m), second: std.time.Second(0u8), nano: std.time.Nano(0u32) })
+}
+
+pub fn encode_file(items: [Countdown]) -> str {
+    let wire = WireFile { version: FILE_VERSION, countdowns: Vec.new<WireItem>() }
+    loop (i: u64 = 0u64) {
+        if i >= items.len() { break }
+        let c = items[i].clone()
+        let time = match c.time {
+            .Some(t) => Option.Some(format_hhmm(t))
+            .None => Option.None<str>
+        }
+        wire.countdowns.push(WireItem {
+            id: c.id.clone(),
+            title: c.title.clone(),
+            date: std.time.format_date(c.date),
+            time,
+            repeats_yearly: c.repeats_yearly,
+            favorite: c.favorite,
+            design: Option.Some(c.design.clone()),
+        })
+        continue(i + 1u64)
+    }
+    std.json.encode(wire)
+}
+
+priv fn contains_id(items: [Countdown], id: str) -> bool {
+    loop (i: u64 = 0u64) {
+        if i >= items.len() { return false }
+        if items[i].id == id { return true }
+        continue(i + 1u64)
+    }
+}
+
+/// Decodes and validates a countdowns file (every rule of the model applies).
+pub fn decode_file(text: str) -> Vec<Countdown> fails { CodecError } {
+    let head = std.json.decode<WireHead>(text) catch { _ => fail .Malformed }
+    if head.version != FILE_VERSION { fail .UnknownVersion { found: head.version } }
+    let file = std.json.decode<WireFile>(text) catch { _ => fail .Malformed }
+    let out = Vec.new<Countdown>()
+    loop (i: u64 = 0u64) {
+        if i >= file.countdowns.len() { break }
+        let w = file.countdowns[i].clone()
+        let date = std.time.parse_date(w.date) catch { _ => fail .Malformed }
+        let time = match w.time {
+            .Some(s) => match parse_hhmm(s) {
+                .Some(t) => Option.Some(t)
+                .None => fail .Malformed
+            }
+            .None => Option.None<std.time.TimeOfDay>
+        }
+        let design = match w.design {
+            .Some(d) => d
+            .None => DEFAULT_DESIGN.clone()
+        }
+        let draft = Draft { title: w.title.clone(), date, time, repeats_yearly: w.repeats_yearly, favorite: w.favorite, design }
+        let v = match try validate_draft(draft) {
+            .Ok(v) => v
+            .Err(e) => fail .Invalid { why: e }
+        }
+        if contains_id(out, w.id) { fail .Invalid { why: CoreError.DuplicateId } }
+        if v.favorite && favorite_count(out) >= MAX_FAVORITES { fail .Invalid { why: CoreError.TooManyFavorites } }
+        out.push(Countdown { id: w.id.clone(), title: v.title.clone(), date: v.date, time: v.time, repeats_yearly: v.repeats_yearly, favorite: v.favorite, design: v.design.clone() })
+        continue(i + 1u64)
+    }
+    out
+}

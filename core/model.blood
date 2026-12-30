@@ -1,9 +1,7 @@
 namespace core
 
-/// File-format version (replaced by FILE_VERSION in the codec task).
-pub fn version() -> u64 {
-    1u64
-}
+/// File-format version written by the codec.
+pub const FILE_VERSION: u64 = 1u64
 
 pub const MAX_FAVORITES: u64 = 4u64
 pub const MAX_TITLE: u64 = 100u64
