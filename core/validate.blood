@@ -1,0 +1,42 @@
+namespace core
+
+/// Returns the trimmed title. Length counts characters, not bytes.
+pub fn validate_title(raw: str) -> str fails { CoreError } {
+    let t = raw.trim()
+    if t.is_empty() { fail .TitleEmpty }
+    let n = 0u64
+    let cs = t.chars()
+    loop {
+        match cs.next() {
+            .Some(_) => { n += 1u64 }
+            .None => break
+        }
+    }
+    if n > MAX_TITLE { fail .TitleTooLong }
+    t
+}
+
+/// 1 to 32 characters of [a-z0-9-].
+pub fn is_well_formed_design(id: str) -> bool {
+    let n = id.len()
+    if n == 0u64 || n > 32u64 { return false }
+    loop (i: u64 = 0u64) {
+        if i >= n { return true }
+        let b = id.byte(i)
+        let ok = (b >= 97u8 && b <= 122u8) || (b >= 48u8 && b <= 57u8) || b == 45u8
+        if !ok { return false }
+        continue(i + 1u64)
+    }
+}
+
+pub fn validate_design(id: str) -> str fails { CoreError } {
+    if !is_well_formed_design(id) { fail .InvalidDesign }
+    id.clone()
+}
+
+/// Trims the title and checks the design id; everything else is unchanged.
+pub fn validate_draft(d: Draft) -> Draft fails { CoreError } {
+    let title = validate_title(d.title)?
+    let design = validate_design(d.design)?
+    Draft { title, design, ..d }
+}

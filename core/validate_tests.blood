@@ -1,0 +1,57 @@
+namespace core
+
+fn rep(ch: str, n: u64) -> str {
+    let s = ""
+    loop (i: u64 = 0u64) {
+        if i >= n { break }
+        s.push(ch)
+        continue(i + 1u64)
+    }
+    s
+}
+
+fn title_err(raw: str) -> Option<CoreError> {
+    match try validate_title(raw) {
+        .Ok(_) => Option.None
+        .Err(e) => Option.Some(e)
+    }
+}
+
+fn design_err(id: str) -> Option<CoreError> {
+    match try validate_design(id) {
+        .Ok(_) => Option.None
+        .Err(e) => Option.Some(e)
+    }
+}
+
+test "title is trimmed" {
+    assert validate_title("  Lisbon trip \n")? == "Lisbon trip"
+}
+
+test "blank title rejected" {
+    assert title_err("") == Option.Some(CoreError.TitleEmpty)
+    assert title_err("   \t") == Option.Some(CoreError.TitleEmpty)
+}
+
+test "title length counts characters not bytes" {
+    assert title_err(rep("é", 100u64)) == Option.None
+    assert title_err(rep("é", 101u64)) == Option.Some(CoreError.TitleTooLong)
+}
+
+test "design id rules" {
+    assert is_well_formed_design("dusk")
+    assert is_well_formed_design("a")
+    assert is_well_formed_design("a-1")
+    assert is_well_formed_design(rep("a", 32u64))
+    assert !is_well_formed_design("")
+    assert !is_well_formed_design("Dusk")
+    assert !is_well_formed_design("a b")
+    assert !is_well_formed_design("a_b")
+    assert !is_well_formed_design(rep("a", 33u64))
+    assert design_err("Bad Id") == Option.Some(CoreError.InvalidDesign)
+    assert validate_design("aurora-9")? == "aurora-9"
+}
+
+test "error messages" {
+    assert CoreError.TooManyFavorites.message() == "Unfavorite one first"
+}

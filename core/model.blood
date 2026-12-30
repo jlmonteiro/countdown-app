@@ -4,3 +4,43 @@ namespace core
 pub fn version() -> u64 {
     1u64
 }
+
+pub const MAX_FAVORITES: u64 = 4u64
+pub const MAX_TITLE: u64 = 100u64
+pub const DEFAULT_DESIGN: str = "slate"
+
+@derive(Eq, Show)
+pub struct Countdown {
+    id: str,
+    title: str,
+    date: std.time.Date,
+    time: Option<std.time.TimeOfDay>,
+    repeats_yearly: bool,
+    favorite: bool,
+    design: str,
+}
+
+/// What a form or a share code produces: a countdown without an id.
+@derive(Eq, Show)
+pub struct Draft {
+    title: str,
+    date: std.time.Date,
+    time: Option<std.time.TimeOfDay>,
+    repeats_yearly: bool,
+    favorite: bool,
+    design: str,
+}
+
+@derive(Copy, Eq, Show)
+pub enum CoreError { TitleEmpty, TitleTooLong, InvalidDesign, TooManyFavorites, DuplicateId, NotFound }
+
+pub fn CoreError.message(e: CoreError) -> str {
+    match e {
+        .TitleEmpty => "Enter a title"
+        .TitleTooLong => "Title is too long (100 characters at most)"
+        .InvalidDesign => "Unknown design"
+        .TooManyFavorites => "Unfavorite one first"
+        .DuplicateId => "That countdown already exists"
+        .NotFound => "Countdown not found"
+    }
+}
