@@ -1,0 +1,53 @@
+namespace core
+
+@derive(Eq, Show)
+pub enum Occurrence { At { at: std.time.DateTime }, Passed }
+
+/// Seconds since the civil epoch for a wall-clock datetime (no time zone, no DST).
+pub fn wall_secs(dt: std.time.DateTime) -> i64 {
+    let t = dt.time
+    std.time.days_from_civil(dt.date) * 86400i64
+        + t.hour.to_i64() * 3600i64 + t.minute.to_i64() * 60i64 + t.second.to_i64()
+}
+
+priv fn midnight() -> std.time.TimeOfDay {
+    std.time.TimeOfDay { hour: std.time.Hour(0u8), minute: std.time.Minute(0u8), second: std.time.Second(0u8), nano: std.time.Nano(0u32) }
+}
+
+priv fn time_or_midnight(t: Option<std.time.TimeOfDay>) -> std.time.TimeOfDay {
+    match t {
+        .Some(x) => x
+        .None => midnight()
+    }
+}
+
+/// Same month and day in `year`; Feb 29 in a non-leap year becomes Feb 28.
+priv fn in_year(d: std.time.Date, year: i32) -> std.time.Date {
+    let day = if d.month == std.time.Month(2u8) && d.day == std.time.Day(29u8) && !std.time.is_leap(year) { std.time.Day(28u8) } else { d.day }
+    std.time.Date { year, month: d.month, day }
+}
+
+/// Next occurrence of a countdown as seen at `now`.
+/// One-off: its own instant; passed once that instant is behind `now` (an all-day
+/// one-off stays current for the whole of its date). Yearly: never passed.
+pub fn next_occurrence(c: Countdown, now: std.time.DateTime) -> Occurrence {
+    let time = time_or_midnight(c.time)
+    let all_day = c.time.is_none()
+    if !c.repeats_yearly {
+        let at = std.time.DateTime { date: c.date, time }
+        let past = if all_day {
+            std.time.days_from_civil(c.date) < std.time.days_from_civil(now.date)
+        } else {
+            wall_secs(at) < wall_secs(now)
+        }
+        return if past { Occurrence.Passed } else { Occurrence.At { at } }
+    }
+    let this_year = in_year(c.date, now.date.year)
+    let behind = if all_day {
+        std.time.days_from_civil(this_year) < std.time.days_from_civil(now.date)
+    } else {
+        wall_secs(std.time.DateTime { date: this_year, time }) < wall_secs(now)
+    }
+    let date = if behind { in_year(c.date, now.date.year + 1i32) } else { this_year }
+    Occurrence.At { at: std.time.DateTime { date, time } }
+}

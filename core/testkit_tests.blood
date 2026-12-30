@@ -1,0 +1,18 @@
+namespace core
+
+/// Test helpers shared by the *_tests.blood files.
+pub fn day(y: i32, m: u8, d: u8) -> std.time.Date fails { std.Malformed } {
+    std.time.date(y, std.time.Month(m), std.time.Day(d))?
+}
+
+pub fn hms(h: u8, m: u8, s: u8) -> std.time.TimeOfDay {
+    std.time.TimeOfDay { hour: std.time.Hour(h), minute: std.time.Minute(m), second: std.time.Second(s), nano: std.time.Nano(0u32) }
+}
+
+pub fn at(y: i32, mo: u8, d: u8, h: u8, mi: u8, s: u8) -> std.time.DateTime fails { std.Malformed } {
+    std.time.DateTime { date: day(y, mo, d)?, time: hms(h, mi, s) }
+}
+
+pub fn cd(date: std.time.Date, time: Option<std.time.TimeOfDay>, yearly: bool) -> Countdown {
+    Countdown { id: "x", title: "T", date, time, repeats_yearly: yearly, favorite: false, design: "slate" }
+}
