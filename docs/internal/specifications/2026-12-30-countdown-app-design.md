@@ -41,7 +41,7 @@ A small, fast native desktop app to configure and view countdowns (trips, birthd
 
 Functional core, imperative shell, as a Blood workspace (`workspace.blood`) with two members:
 
-- **`core`** (library, `caps: []`): pure rules. Cannot access the filesystem or clock; "now" is always a parameter. Fully covered by `blood test`, including property tests.
+- **`core`** (library, `caps: []`): pure rules. By convention it declares no `needs` or `provide` and takes "now" as a parameter; `caps: []` alone does not stop a function from declaring `needs { std.sys.Clock }` (verified in the final review), so a review or lint check must guard this. Fully covered by `blood test`, including property tests.
 - **`app`** (binary): `ui` views, modal form, storage, real clock, and a `platform` module holding all OS-specific code.
 
 `app` follows Blood `ui`'s Elm-style loop: `draw(state, view)` and `on(state, msg, cmds)`.
@@ -124,7 +124,7 @@ Clicking the ★ on a card or row toggles favorite directly.
 - `core`: unit and property tests (`blood test`), e.g. spotlight never exceeds 4, at most 4 favorites, next occurrence is never in the past for repeats, Feb 29 handling, hero selection with and without a pin.
 - `app` storage: round-trip test using a temp directory; corrupt-file and unknown-version cases.
 - `app` UI: headless tests with `ui.FakeShell` and `ui.Window.headless`.
-- Project checks before any completion claim: `blood check`, `blood test`, `blood fmt`, `blood build`.
+- Project checks before any completion claim: `blood check`, `blood test`, `blood lint`, `blood build` (`blood fmt` is not implemented in 0.0.28).
 
 ## 10. Decisions log
 
@@ -137,7 +137,7 @@ Clicking the ★ on a card or row toggles favorite directly.
 | Hero = soonest, click to pin, session-only | User choice; avoids persisting a stale `hero_id`. |
 | Modal form | User choice; keeps the hero layout stable. |
 | JSON file, not SQLite | Few records; avoids a native dependency that complicates Windows. |
-| Workspace (`core` + `app`) | `caps: []` enforces purity at compile time; deterministic tests. |
+| Workspace (`core` + `app`) | Separate packages keep `core` free of UI and I/O by convention (not compiler-enforced, see §4); deterministic tests. |
 
 ## 11. Build order
 
