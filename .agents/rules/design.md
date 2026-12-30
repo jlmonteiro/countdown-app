@@ -23,3 +23,4 @@ UI design for this project is done in FigCraft through its MCP server (declared 
 - Do not design error and edge states up front; design them when the build reaches them.
 - FigCraft's `implement_design` prompt is generic and does not know Blood's `ui` primitives. Do not use it for code generation.
 - Log anything surprising about FigCraft's behavior in `docs/internal/figcraft-notes.md` as you go.
+- After saving `countdown.figcraft`, run `scripts/design-png.sh sync` and commit the PNGs with it. The `.githooks/pre-commit` hook runs `check` and blocks stale PNGs. A new exported frame needs a line in the script's `MANIFEST`.

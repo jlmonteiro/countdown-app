@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Block commits that change the design source without refreshed PNGs.
+if git diff --cached --name-only | grep -qE '^docs/design/(figcraft|png)/'; then
+  scripts/design-png.sh check || exit 1
+  # the stamp must be staged too, otherwise the commit records stale PNGs
+  git diff --quiet -- docs/design/png || { echo "unstaged changes in docs/design/png" >&2; exit 1; }
+fi
