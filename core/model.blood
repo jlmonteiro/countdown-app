@@ -1,0 +1,6 @@
+namespace core
+
+/// File-format version (replaced by FILE_VERSION in the codec task).
+pub fn version() -> u64 {
+    1u64
+}

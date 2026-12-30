@@ -1,0 +1,5 @@
+namespace core
+
+test "core is reachable" {
+    assert version() == 1u64
+}
