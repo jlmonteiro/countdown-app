@@ -1,0 +1,88 @@
+namespace core
+
+pub const SHARE_PREFIX: str = "cd1:"
+pub const MAX_CODE_LEN: u64 = 1024u64
+
+@derive(Eq, Show)
+pub enum ShareError { Empty, NotACode, NewerVersion, TooLong, Damaged, Invalid { why: CoreError } }
+
+pub fn ShareError.message(e: ShareError) -> str {
+    match e {
+        .Empty => "Clipboard is empty"
+        .NotACode => "That isn't a share code"
+        .TooLong => "That isn't a share code"
+        .Damaged => "This code is damaged"
+        .NewerVersion => "Made by a newer version of the app"
+        .Invalid { why } => why.message()
+    }
+}
+
+/// Wire format: t title, d date, h time (omitted when none), y repeats (omitted when false),
+/// g design. `id` and `favorite` are never shared.
+@derive(std.Json)
+priv struct WireShare {
+    t: str,
+    d: str,
+    @std.Json(omit_empty) h: Option<str>,
+    @std.Json(omit_empty) y: Option<bool>,
+    @std.Json(omit_empty) g: Option<str>,
+}
+
+pub fn encode_share(d: Draft) -> str {
+    let h = match d.time {
+        .Some(t) => Option.Some(format_hhmm(t))
+        .None => Option.None<str>
+    }
+    let y = if d.repeats_yearly { Option.Some(true) } else { Option.None<bool> }
+    let wire = WireShare { t: d.title.clone(), d: std.time.format_date(d.date), h, y, g: Option.Some(d.design.clone()) }
+    let json = std.json.encode(wire)
+    let out = SHARE_PREFIX.clone()
+    out.push(std.enc.base64_str(std.bytes.of_str(json), std.enc.Base64.UrlNoPad))
+    out
+}
+
+/// "cd" + one or more digits + ":" — a prefix from some other version of the format.
+priv fn is_versioned_prefix(s: str) -> bool {
+    if !s.starts_with("cd") { return false }
+    let n = s.len()
+    let i = 2u64
+    loop {
+        if i >= n { return false }
+        let b = s.byte(i)
+        if b >= 48u8 && b <= 57u8 { i += 1u64; continue }
+        break
+    }
+    i > 2u64 && s.byte(i) == 58u8
+}
+
+pub fn decode_share(text: str) -> Draft fails { ShareError } {
+    let code = text.trim()
+    if code.is_empty() { fail .Empty }
+    if code.len() > MAX_CODE_LEN { fail .TooLong }
+    if !code.starts_with(SHARE_PREFIX) {
+        if is_versioned_prefix(code) { fail .NewerVersion }
+        fail .NotACode
+    }
+    let body = code.replace(SHARE_PREFIX, "")
+    if body.is_empty() { fail .Damaged }
+    let bytes = std.enc.base64_decode_vec_with(std.bytes.of_str(body), std.enc.Base64.UrlNoPad, std.enc.Base64Mode.Lenient) catch { _ => fail .Damaged }
+    let json = bytes.into_str() catch { _ => fail .Damaged }
+    let w = std.json.decode<WireShare>(json) catch { _ => fail .Damaged }
+    let date = std.time.parse_date(w.d) catch { _ => fail .Damaged }
+    let time = match w.h {
+        .Some(s) => match parse_hhmm(s) {
+            .Some(t) => Option.Some(t)
+            .None => fail .Damaged
+        }
+        .None => Option.None<std.time.TimeOfDay>
+    }
+    let design = match w.g {
+        .Some(g) => if is_well_formed_design(g) { g.clone() } else { DEFAULT_DESIGN.clone() }
+        .None => DEFAULT_DESIGN.clone()
+    }
+    let draft = Draft { title: w.t.clone(), date, time, repeats_yearly: w.y.unwrap_or(false), favorite: false, design }
+    match try validate_draft(draft) {
+        .Ok(v) => v
+        .Err(e) => fail .Invalid { why: e }
+    }
+}

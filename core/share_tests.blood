@@ -1,0 +1,181 @@
+namespace core
+
+fn payload(json: str) -> str {
+    "cd1:${std.enc.base64_str(std.bytes.of_str(json), std.enc.Base64.UrlNoPad)}"
+}
+
+fn share_err(text: str) -> Option<ShareError> {
+    match try decode_share(text) {
+        .Ok(_) => Option.None
+        .Err(e) => Option.Some(e)
+    }
+}
+
+fn lisbon() -> Draft fails { std.Malformed } {
+    Draft { title: "Lisbon trip", date: day(2027i32, 2u8, 15u8)?, time: Option.Some(hms(9u8, 30u8, 0u8)), repeats_yearly: false, favorite: true, design: "dusk" }
+}
+
+fn json_of(code: str) -> str fails { std.Malformed } {
+    let body = code.replace("cd1:", "")
+    let v = std.enc.base64_decode_vec_with(std.bytes.of_str(body), std.enc.Base64.UrlNoPad, std.enc.Base64Mode.Strict)?
+    v.into_str()?
+}
+
+fn rep_str(ch: str, n: u64) -> str {
+    let s = ""
+    loop (i: u64 = 0u64) {
+        if i >= n { break }
+        s.push(ch)
+        continue(i + 1u64)
+    }
+    s
+}
+
+test "encode produces the documented code" {
+    let code = encode_share(lisbon()?)
+    assert code.starts_with("cd1:")
+    let body = code.replace("cd1:", "")
+    let n = body.len()
+    loop (i: u64 = 0u64) {
+        if i >= n { break }
+        let b = body.byte(i)
+        assert (b >= 65u8 && b <= 90u8) || (b >= 97u8 && b <= 122u8) || (b >= 48u8 && b <= 57u8) || b == 45u8 || b == 95u8
+        continue(i + 1u64)
+    }
+    let json = json_of(code)?
+    assert json.contains("\"t\":\"Lisbon trip\"")
+    assert json.contains("\"d\":\"2027-02-15\"")
+    assert json.contains("\"h\":\"09:30\"")
+    assert json.contains("\"g\":\"dusk\"")
+    assert !json.contains("\"y\"")
+    assert !json.contains("favorite")
+}
+
+test "round trip drops the favorite flag" {
+    let d = lisbon()?
+    let back = decode_share(encode_share(d.clone()))?
+    assert back == Draft { favorite: false, ..d }
+}
+
+test "yearly is encoded as y and round trips" {
+    let d = Draft { repeats_yearly: true, ..lisbon()? }
+    assert json_of(encode_share(d.clone()))?.contains("\"y\":true")
+    assert decode_share(encode_share(d.clone()))?.repeats_yearly
+}
+
+test "unicode title" {
+    let d = Draft { title: "Lisbon trip é ★", favorite: false, ..lisbon()? }
+    assert decode_share(encode_share(d.clone()))? == d
+}
+
+test "standard base64 with padding is accepted" {
+    let json = "{\"t\":\"Lisbon trip é ★\",\"d\":\"2027-02-15\"}"
+    let code = "cd1:${std.enc.base64_str(std.bytes.of_str(json), std.enc.Base64.Standard)}"
+    assert decode_share(code)?.title == "Lisbon trip é ★"
+}
+
+test "whitespace around the code" {
+    let code = encode_share(lisbon()?)
+    assert decode_share("  ${code}\n")?.title == "Lisbon trip"
+}
+
+test "empty and not-a-code inputs" {
+    assert share_err("") == Option.Some(ShareError.Empty)
+    assert share_err("   \n") == Option.Some(ShareError.Empty)
+    assert share_err("hello") == Option.Some(ShareError.NotACode)
+    assert share_err("cd2:abc") == Option.Some(ShareError.NewerVersion)
+    assert share_err("cd10:abc") == Option.Some(ShareError.NewerVersion)
+    assert share_err("cdx:abc") == Option.Some(ShareError.NotACode)
+    assert ShareError.Empty.message() == "Clipboard is empty"
+    assert ShareError.NotACode.message() == "That isn't a share code"
+    assert ShareError.NewerVersion.message() == "Made by a newer version of the app"
+}
+
+test "too long is rejected before decoding" {
+    let long = "cd1:${rep_str("A", 1021u64)}"
+    assert long.len() == 1025u64
+    assert share_err(long) == Option.Some(ShareError.TooLong)
+    assert ShareError.TooLong.message() == "That isn't a share code"
+    let ok_len = "cd1:${rep_str("A", 1020u64)}"
+    assert share_err(ok_len) != Option.Some(ShareError.TooLong)
+}
+
+test "damaged codes" {
+    assert share_err("cd1:!!!@@@") == Option.Some(ShareError.Damaged)
+    assert share_err("cd1:") == Option.Some(ShareError.Damaged)
+    assert share_err(payload("not json")) == Option.Some(ShareError.Damaged)
+    assert share_err(payload("{\"t\":5,\"d\":\"2027-02-15\"}")) == Option.Some(ShareError.Damaged)
+    assert share_err(payload("{\"t\":\"x\",\"d\":\"2027-13-40\"}")) == Option.Some(ShareError.Damaged)
+    assert share_err(payload("{\"t\":\"x\",\"d\":\"2027-02-15\",\"h\":\"25:00\"}")) == Option.Some(ShareError.Damaged)
+    assert share_err(payload("{\"t\":\"x\",\"d\":\"2027-02-15\",\"y\":\"no\"}")) == Option.Some(ShareError.Damaged)
+    assert share_err(payload("{\"d\":\"2027-02-15\"}")) == Option.Some(ShareError.Damaged)
+    assert ShareError.Damaged.message() == "This code is damaged"
+    let code = encode_share(lisbon()?)
+    let half = code.len() / 2u64
+    let cut = std.text.from_utf8_slice(std.bytes.of_str(code)[0u64..half])?
+    assert share_err(cut) == Option.Some(ShareError.Damaged)
+}
+
+test "share rule violations are Invalid" {
+    assert share_err(payload("{\"t\":\"   \",\"d\":\"2027-02-15\"}")) == Option.Some(ShareError.Invalid { why: CoreError.TitleEmpty })
+    let long_title = "{\"t\":\"${rep_str("a", 101u64)}\",\"d\":\"2027-02-15\"}"
+    assert share_err(payload(long_title)) == Option.Some(ShareError.Invalid { why: CoreError.TitleTooLong })
+    assert ShareError.Invalid { why: CoreError.TitleEmpty }.message() == CoreError.TitleEmpty.message()
+}
+
+test "missing optional keys use defaults" {
+    let d = decode_share(payload("{\"t\":\"x\",\"d\":\"2027-02-15\"}"))?
+    assert d.time == Option.None
+    assert !d.repeats_yearly
+    assert !d.favorite
+    assert d.design == "slate"
+}
+
+test "design id handling" {
+    assert decode_share(payload("{\"t\":\"x\",\"d\":\"2027-02-15\",\"g\":\"Bad Id\"}"))?.design == "slate"
+    assert decode_share(payload("{\"t\":\"x\",\"d\":\"2027-02-15\",\"g\":\"aurora-9\"}"))?.design == "aurora-9"
+}
+
+test "unknown keys are ignored and favorite is never imported" {
+    let d = decode_share(payload("{\"t\":\"x\",\"d\":\"2027-02-15\",\"z\":1,\"favorite\":true}"))?
+    assert d.title == "x"
+    assert !d.favorite
+}
+
+test "decode(encode(d)) == d" (seed: u64, mut t: std.Tape) {
+    let alphabet = "a,B,z,1,é,★,-,x".split(",")
+    let n = 1u64 + t.pick(100u64)
+    let title = ""
+    loop (i: u64 = 0u64) {
+        if i >= n { break }
+        title.push(alphabet[t.pick(alphabet.len())])
+        continue(i + 1u64)
+    }
+    let time = if t.pick(2u64) == 1u64 { Option.Some(hms(t.pick(24u64).to_u8(), t.pick(60u64).to_u8(), 0u8)) } else { Option.None<std.time.TimeOfDay> }
+    let design = if t.pick(2u64) == 1u64 { "dusk" } else { "slate-2" }
+    let d = Draft {
+        title: title.clone(),
+        date: day((1900u64 + t.pick(200u64)).to_i32(), (1u64 + t.pick(12u64)).to_u8(), (1u64 + t.pick(28u64)).to_u8())?,
+        time,
+        repeats_yearly: t.pick(2u64) == 1u64,
+        favorite: false,
+        design: design.clone(),
+    }
+    assert decode_share(encode_share(d.clone()))? == d
+}
+
+test "decode never traps on arbitrary text" (seed: u64, mut t: std.Tape) {
+    let alphabet = "A,b,9,_,-,+,/,=,:, ,!,@,\n,é,★,{,},\",c,d".split(",")
+    let n = t.pick(1100u64)
+    let s = if t.pick(2u64) == 1u64 { "cd1:" } else { "" }
+    let text = s.clone()
+    loop (i: u64 = 0u64) {
+        if i >= n { break }
+        text.push(alphabet[t.pick(alphabet.len())])
+        continue(i + 1u64)
+    }
+    match try decode_share(text) {
+        .Ok(_) => {}
+        .Err(_) => {}
+    }
+}
