@@ -59,7 +59,8 @@ pub enum Field {
 
 @derive(Eq)
 pub enum Msg {
-    Tick
+    /// `gen` identifies the timer chain that produced it; a tick from an older chain is ignored.
+    Tick { gen: u64 }
     DismissBanner
     PinHero { id: str }
     OpenNew
@@ -95,6 +96,10 @@ pub struct State {
     now: std.time.DateTime
     clock_ns: i64
     window: ui.Window
+    /// True when the stored file could not be read or backed up: never overwrite it.
+    save_blocked: bool
+    /// Generation of the live tick chain.
+    tick_gen: u64
 }
 
 pub fn State.new(now: std.time.DateTime) -> State {
@@ -106,5 +111,7 @@ pub fn State.new(now: std.time.DateTime) -> State {
         now: now,
         clock_ns: 0i64,
         window: ui.Window.headless(.Dark),
+        save_blocked: false,
+        tick_gen: 0u64,
     }
 }

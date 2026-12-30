@@ -5,21 +5,23 @@ fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> need
     if (try now_local()) is .Ok(dt) {
         s.now = dt
     }
-    let is_tick = msg == Msg.Tick
+    let in_gen = tick_gen_of(msg)
     let was_timed = tick_delay_ms(s) == 1000u64
     let eff = reduce(mut s, move msg)
-    let now_timed = tick_delay_ms(s) == 1000u64
-    if is_tick || (!was_timed && now_timed) {
-        cmds.after(std.time.millis(tick_delay_ms(s).to_i64()), Msg.Tick)
+    match next_tick(mut s, in_gen, was_timed) {
+        .Some(m) => cmds.after(std.time.millis(tick_delay_ms(s).to_i64()), m)
+        .None => ()
     }
     match move eff {
         .None => ()
         .Save => {
-            let ok = match try save(data_dir(), s.items.view_of()) {
-                .Ok(_) => true
-                .Err(_) => false
+            if guard_save(mut s) {
+                let ok = match try save(data_dir(), s.items.view_of()) {
+                    .Ok(_) => true
+                    .Err(_) => false
+                }
+                apply_save_result(mut s, ok)
             }
-            apply_save_result(mut s, ok)
         }
         .CopyText { text } => {
             let _ = s.window.clipboard_write(text)
@@ -48,11 +50,12 @@ pub fn main() -> u8 {
         st.clock_ns = std.time.wall_ns()
         st.items = loaded.items
         st.banner = loaded.banner
+        st.save_blocked = !loaded.safe_to_save
         st.window = win.clone()
         ui.dispatch_with(
             mut scene,
             mut st,
-            Msg.Tick,
+            Msg.Tick { gen: 0u64 },
             |s, mut v| { draw(s, mut v) },
             |mut s, move m, move c| { on(mut s, move m, move c) },
         )

@@ -1,5 +1,36 @@
 namespace app
 
+/// Whether a save may touch the disk. When the stored file could not be read or backed up,
+/// writing would destroy the only copy, so refuse and say why.
+pub fn guard_save(mut s: State) -> bool {
+    if s.save_blocked {
+        s.banner = Option.Some(UNSAFE_BANNER)
+        return false
+    }
+    true
+}
+
+pub fn tick_gen_of(msg: Msg) -> Option<u64> {
+    match msg {
+        .Tick { gen } => Option.Some(gen)
+        _ => Option.None
+    }
+}
+
+/// Decides whether to arm another tick and returns the message to arm it with.
+/// `tick_gen` is the generation carried by the message just handled (None for any other message).
+/// A tick from an older chain is dropped, so chains never multiply; a flip from an untimed to a
+/// timed hero starts a new chain and retires the pending slow one when it fires.
+pub fn next_tick(mut s: State, tick_gen: Option<u64>, was_timed: bool) -> Option<Msg> {
+    let arm = match tick_gen {
+        .Some(g) => g == s.tick_gen
+        .None => !was_timed && tick_delay_ms(s) == 1000u64
+    }
+    if !arm { return Option.None }
+    s.tick_gen += 1u64
+    Option.Some(Msg.Tick { gen: s.tick_gen })
+}
+
 pub fn apply_save_result(mut s: State, ok: bool) {
     if !ok {
         s.banner = Option.Some(SAVE_ERR_BANNER)
@@ -173,7 +204,7 @@ pub fn tick_delay_ms(s: State) -> u64 {
 
 pub fn reduce(mut s: State, move msg: Msg) -> Effect {
     match move msg {
-        .Tick => {
+        .Tick { .. } => {
             reconcile_pin(mut s)
             Effect.None
         }

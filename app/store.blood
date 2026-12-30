@@ -1,39 +1,54 @@
 namespace app
 
 pub const READ_ERR_BANNER: str = "Couldn't read your countdowns. A copy was kept as countdowns.json.bak."
+pub const UNSAFE_BANNER: str = "Couldn't read or back up your countdowns. Changes won't be saved until this is fixed and the app is restarted."
 pub const SAVE_ERR_BANNER: str = "Couldn't save your changes."
 
 pub struct Loaded {
     items: Vec<core.Countdown>
     banner: Option<str>
+    /// False when the stored file exists but could not be read or backed up. The first save
+    /// would then destroy the only copy, so the app must not write.
+    safe_to_save: bool
+}
+
+priv fn empty_with(banner: Option<str>, safe_to_save: bool) -> Loaded {
+    Loaded { items: Vec.new<core.Countdown>(), banner: banner.clone(), safe_to_save: safe_to_save }
+}
+
+/// An existing file we cannot use: keep a copy, and tell the truth about whether the copy exists.
+priv fn keep_copy(file: str, bak: str) -> Loaded needs { std.sys.Fs } {
+    match try std.sys.Fs.copy_file(file, bak) {
+        .Ok(_) => empty_with(Option.Some(READ_ERR_BANNER), true)
+        .Err(_) => empty_with(Option.Some(UNSAFE_BANNER), false)
+    }
 }
 
 pub fn load(dir: str) -> Loaded needs { std.sys.Fs } {
     let file = "${dir}/countdowns.json"
     let bak = "${dir}/countdowns.json.bak"
-    if (try std.sys.Fs.lstat(file)) is .Err(_) {
-        return Loaded { items: Vec.new<core.Countdown>(), banner: Option.None }
+    // Only "not found" means a first run. Any other error (permissions, I/O, a path through a
+    // regular file) means data may exist that we cannot see, so do not overwrite it.
+    match try std.sys.Fs.lstat(file) {
+        .Ok(_) => ()
+        .Err(e) => {
+            if e.kind == std.sys.IoKind.NotFound {
+                return empty_with(Option.None, true)
+            }
+            return empty_with(Option.Some(UNSAFE_BANNER), false)
+        }
     }
     let bytes = match try std.sys.Fs.read_regular_bounded(file, 4u64 * 1024u64 * 1024u64) {
         .Ok(b) => b
-        .Err(_) => {
-            let _ = try std.sys.Fs.copy_file(file, bak)
-            return Loaded { items: Vec.new<core.Countdown>(), banner: Option.Some(READ_ERR_BANNER) }
-        }
+        .Err(_) => return keep_copy(file, bak)
     }
     let text = match try bytes.into_str() {
         .Ok(s) => s
-        .Err(_) => {
-            let _ = try std.sys.Fs.copy_file(file, bak)
-            return Loaded { items: Vec.new<core.Countdown>(), banner: Option.Some(READ_ERR_BANNER) }
-        }
+        .Err(_) => return keep_copy(file, bak)
     }
     match try core.decode_file(text) {
-        .Ok(items) => Loaded { items: items, banner: Option.None }
-        .Err(_) => {
-            let _ = try std.sys.Fs.copy_file(file, bak)
-            Loaded { items: Vec.new<core.Countdown>(), banner: Option.Some(READ_ERR_BANNER) }
-        }
+        .Ok(items) => Loaded { items: items, banner: Option.None, safe_to_save: true }
+        .Err(_) => keep_copy(file, bak)
     }
 }
 

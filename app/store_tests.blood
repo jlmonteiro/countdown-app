@@ -144,3 +144,82 @@ test "save into a missing parent fails with an error value" {
         assert !ok
     }
 }
+
+test "a path that cannot be inspected is not treated as a first run" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let td = std.r#test.TempDir.new()?
+        defer td.close_quiet()
+        // The data dir is a regular file, so lstat of countdowns.json fails with something other than "not found".
+        let dir = "${td.path()}/afile"
+        std.sys.Fs.write_atomic(dir, std.bytes.of_str("x").view_of())?
+
+        let loaded = load(dir)
+        assert loaded.items.len() == 0u64
+        assert loaded.banner == Option.Some(UNSAFE_BANNER)
+        assert !loaded.safe_to_save
+    }
+}
+
+test "a failed backup is reported honestly and blocks saving" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let td = std.r#test.TempDir.new()?
+        defer td.close_quiet()
+        let dir = "${td.path()}/countdown-app"
+        std.sys.Fs.create_dir(dir)?
+        let file = "${dir}/countdowns.json"
+        let raw = "{not json"
+        std.sys.Fs.write_atomic(file, std.bytes.of_str(raw).view_of())?
+        // A directory where the backup file should go makes copy_file fail.
+        std.sys.Fs.create_dir("${dir}/countdowns.json.bak")?
+
+        let loaded = load(dir)
+        assert loaded.items.len() == 0u64
+        assert loaded.banner == Option.Some(UNSAFE_BANNER)
+        assert loaded.banner != Option.Some(READ_ERR_BANNER)
+        assert !loaded.safe_to_save
+
+        let orig_bytes = std.sys.Fs.read_regular_bounded(file, 1024u64 * 1024u64)?
+        assert orig_bytes.into_str()? == raw
+    }
+}
+
+test "a failed backup of an oversized file also blocks saving" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let td = std.r#test.TempDir.new()?
+        defer td.close_quiet()
+        let dir = "${td.path()}/countdown-app"
+        std.sys.Fs.create_dir(dir)?
+        // The read is bounded at 4 MiB, so a larger file takes the read-error path.
+        let big = Vec.new<u8>()
+        let i = 0u64
+        while i < 4u64 * 1024u64 * 1024u64 + 1u64 {
+            big.push(97u8)
+            i += 1u64
+        }
+        std.sys.Fs.write_atomic("${dir}/countdowns.json", big.view_of())?
+        std.sys.Fs.create_dir("${dir}/countdowns.json.bak")?
+
+        let loaded = load(dir)
+        assert loaded.banner == Option.Some(UNSAFE_BANNER)
+        assert !loaded.safe_to_save
+    }
+}
+
+test "a good backup, a missing file and a valid file all allow saving" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let td = std.r#test.TempDir.new()?
+        defer td.close_quiet()
+        assert load("${td.path()}/missing-dir").safe_to_save
+
+        let dir = "${td.path()}/countdown-app"
+        std.sys.Fs.create_dir(dir)?
+        std.sys.Fs.write_atomic("${dir}/countdowns.json", std.bytes.of_str("{not json").view_of())?
+        let bad = load(dir)
+        assert bad.banner == Option.Some(READ_ERR_BANNER)
+        assert bad.safe_to_save
+
+        let items = Vec.new<core.Countdown>()
+        save(dir, items.view_of())?
+        assert load(dir).safe_to_save
+    }
+}

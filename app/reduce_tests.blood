@@ -9,7 +9,7 @@ fn sample_now() -> std.time.DateTime fails { std.Malformed } {
 
 test "tick is a no-op effect" {
     let s = State.new(sample_now()?)
-    assert reduce(mut s, Msg.Tick) == Effect.None
+    assert reduce(mut s, Msg.Tick { gen: 0u64 }) == Effect.None
 }
 
 test "dismiss banner clears it" {
@@ -489,7 +489,7 @@ test "tick updates now and recomputes the hero" {
     s.items.push(make_cd("1", "NYE", 2026i32, 12u8, 31u8, Option.None, false, false, "slate")?)
     assert core.remaining(s.items[0u64], s.now) == core.Remaining.AllDay { days: 1i64 }
     s.now = dt2
-    let _ = reduce(mut s, Msg.Tick)
+    let _ = reduce(mut s, Msg.Tick { gen: 0u64 })
     assert core.remaining(s.items[0u64], s.now) == core.Remaining.AllDay { days: 0i64 }
 }
 
@@ -518,4 +518,79 @@ test "dismiss removes the banner" {
     s.banner = Option.Some("Err")
     let _ = reduce(mut s, Msg.DismissBanner)
     assert s.banner == Option.None
+}
+
+test "guard_save refuses and explains when saving is blocked" {
+    let s = State.new(sample_now()?)
+    s.save_blocked = true
+    assert !guard_save(mut s)
+    assert s.banner == Option.Some(UNSAFE_BANNER)
+}
+
+test "guard_save allows saving otherwise and leaves the banner alone" {
+    let s = State.new(sample_now()?)
+    s.banner = Option.Some("other")
+    assert guard_save(mut s)
+    assert s.banner == Option.Some("other")
+}
+
+test "a current tick re-arms with a new generation" {
+    let s = State.new(sample_now()?)
+    s.tick_gen = 1u64
+    let next = next_tick(mut s, Option.Some(1u64), false)
+    assert next == Option.Some(Msg.Tick { gen: 2u64 })
+    assert s.tick_gen == 2u64
+}
+
+test "a stale tick does not re-arm" {
+    let s = State.new(sample_now()?)
+    s.tick_gen = 2u64
+    assert next_tick(mut s, Option.Some(1u64), true) == Option.None
+    assert s.tick_gen == 2u64
+}
+
+test "going from untimed to timed starts one chain and retires the old one" {
+    let s = State.new(sample_now()?)
+    s.items.push(make_cd("1", "AllDay", 2027i32, 1u8, 10u8, Option.None, false, false, "slate")?)
+    // A 60 s chain is pending with generation 1.
+    s.tick_gen = 1u64
+    assert tick_delay_ms(s) == 60000u64
+
+    let tm = Option.Some(std.time.TimeOfDay { hour: 10u8, minute: 0u8, second: 0u8, nano: 0u32 })
+    s.items.push(make_cd("2", "Timed", 2027i32, 1u8, 5u8, tm, false, false, "dusk")?)
+    let started = next_tick(mut s, Option.None, false)
+    assert started == Option.Some(Msg.Tick { gen: 2u64 })
+
+    // The old 60 s tick arrives: it is stale and must not start a second chain.
+    assert next_tick(mut s, Option.Some(1u64), true) == Option.None
+    // The new chain continues alone.
+    assert next_tick(mut s, Option.Some(2u64), true) == Option.Some(Msg.Tick { gen: 3u64 })
+    assert next_tick(mut s, Option.Some(2u64), true) == Option.None
+}
+
+test "only the newest generation is ever current after repeated flips" {
+    let s = State.new(sample_now()?)
+    let tm = Option.Some(std.time.TimeOfDay { hour: 10u8, minute: 0u8, second: 0u8, nano: 0u32 })
+    s.items.push(make_cd("1", "Timed", 2027i32, 1u8, 5u8, tm, false, false, "dusk")?)
+    assert tick_delay_ms(s) == 1000u64
+    let round = 0u64
+    while round < 5u64 {
+        // Pretend the hero was untimed a moment ago: each flip starts one new chain.
+        assert next_tick(mut s, Option.None, false) is .Some(_)
+        round += 1u64
+    }
+    assert s.tick_gen == 5u64
+    // Every older generation is stale; only the newest continues.
+    let g = 0u64
+    while g < 5u64 {
+        assert next_tick(mut s, Option.Some(g), true) == Option.None
+        g += 1u64
+    }
+    assert next_tick(mut s, Option.Some(5u64), true) == Option.Some(Msg.Tick { gen: 6u64 })
+}
+
+test "a non-tick message that does not change timing does not arm a tick" {
+    let s = State.new(sample_now()?)
+    s.items.push(make_cd("1", "AllDay", 2027i32, 1u8, 10u8, Option.None, false, false, "slate")?)
+    assert next_tick(mut s, Option.None, false) == Option.None
 }
