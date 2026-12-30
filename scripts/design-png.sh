@@ -14,6 +14,7 @@ CLI=${FIGCRAFT_CLI:-/Applications/FigCraft.app/Contents/MacOS/figcraft-cli}
 # PNG file | frame name in the .figcraft file
 MANIFEST='dashboard.png|Dashboard
 dashboard-720.png|Dashboard 720 (stress: 4-digit hero)
+dashboard-720-timed.png|Dashboard 720 (timed hero, collapsed clock)
 empty-state.png|Dashboard empty
 create-modal.png|Create modal
 create-modal-import-error.png|Create modal / import error

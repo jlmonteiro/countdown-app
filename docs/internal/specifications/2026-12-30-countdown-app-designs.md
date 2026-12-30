@@ -96,6 +96,7 @@ All designs use `ink #F4F4F5`, `ink_quiet #E4E4E7`, `chip #00000040` (black 25%,
 - Hero shows a clock only for `Timed`. While a timed hero is visible, `app` ticks every second; otherwise every minute (main spec §6.3). Only the hero's numbers change; nothing else should redraw more than needed.
 - If recurring `Cmds.after` is unavailable or too costly, fall back to a one-second tick only while the window is focused. Measure redraw cost before adding images.
 - Seconds use `FACE_TABULAR_MONO` so the column does not jitter.
+- **Narrow hero (collapsed clock).** The numeral, unit and the h / m / s chip column need about 337 pt; a hero at a 720 pt window is 352 wide, so 288 is available. Below a hero width of **480 pt** the chip column is replaced by a one-line clock `08h 23m 41s` (`FACE_TABULAR_MONO`, body size, `ink-quiet`) on the date row, right-aligned, with the date left. The unit letters keep it readable without the chips. The 480 threshold is my call, chosen to leave room for the numeral and unit; verify in the app. Mock: `Dashboard 720 (timed hero, collapsed clock)`.
 
 ### 5.6 Photo tier (phase 2)
 
