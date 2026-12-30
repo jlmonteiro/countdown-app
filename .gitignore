@@ -1,5 +1,6 @@
 .worktrees/
 .openidea/
+.superpowers/
 
 # skills:start
 /.agents/skills/brainstorming
