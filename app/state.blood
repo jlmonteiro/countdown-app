@@ -76,6 +76,7 @@ pub enum Msg {
     CopyShareCode { id: str }
     PasteShareCode
     ClipboardText { text: str }
+    ToggleFavorite { id: str }
 }
 
 @derive(Eq)

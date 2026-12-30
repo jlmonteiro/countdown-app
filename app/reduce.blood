@@ -133,14 +133,60 @@ priv fn validate_and_save(mut s: State, is_create: bool, edit_id: str, mut form:
     }
 }
 
+priv fn in_spotlight(items: [core.Countdown], now: std.time.DateTime, id: str) -> bool {
+    let spot = core.spotlight(items, now)
+    let i = 0u64
+    while i < spot.len() {
+        if spot[i].id == id { return true }
+        i += 1u64
+    }
+    false
+}
+
+priv fn reconcile_pin(mut s: State) {
+    if s.pinned is .Some(pid) {
+        if !in_spotlight(s.items.view_of(), s.now, pid) {
+            s.pinned = Option.None
+        }
+    }
+}
+
+pub fn tick_delay_ms(s: State) -> u64 {
+    let spot = core.spotlight(s.items.view_of(), s.now)
+    if spot.len() == 0u64 { return 60000u64 }
+    let hid = match core.hero(spot.view_of(), s.pinned, s.now) {
+        .Some(id) => id
+        .None => return 60000u64
+    }
+    let i = 0u64
+    while i < spot.len() {
+        if spot[i].id == hid {
+            return match core.remaining(spot[i], s.now) {
+                .Timed { .. } => 1000u64
+                _ => 60000u64
+            }
+        }
+        i += 1u64
+    }
+    60000u64
+}
+
 pub fn reduce(mut s: State, move msg: Msg) -> Effect {
     match move msg {
-        .Tick => Effect.None
+        .Tick => {
+            reconcile_pin(mut s)
+            Effect.None
+        }
         .DismissBanner => {
             s.banner = Option.None
             Effect.None
         }
-        .PinHero { .. } => Effect.None
+        .PinHero { id } => {
+            if in_spotlight(s.items.view_of(), s.now, id.clone()) {
+                s.pinned = Option.Some(id)
+            }
+            Effect.None
+        }
         .OpenNew => {
             s.modal = Modal.Create { form: Form.empty() }
             Effect.None
@@ -209,6 +255,7 @@ pub fn reduce(mut s: State, move msg: Msg) -> Effect {
                 .Create { form } => {
                     let ok = validate_and_save(mut s, true, "", mut form)
                     if ok {
+                        reconcile_pin(mut s)
                         Effect.Save
                     } else {
                         s.modal = Modal.Create { form: form }
@@ -218,6 +265,7 @@ pub fn reduce(mut s: State, move msg: Msg) -> Effect {
                 .Edit { id, form, confirm_delete } => {
                     let ok = validate_and_save(mut s, false, id.clone(), mut form)
                     if ok {
+                        reconcile_pin(mut s)
                         Effect.Save
                     } else {
                         s.modal = Modal.Edit { id: id, form: form, confirm_delete: confirm_delete }
@@ -244,6 +292,7 @@ pub fn reduce(mut s: State, move msg: Msg) -> Effect {
                 .Edit { id, .. } => {
                     if (try core.remove(s.items.view_of(), id)) is .Ok(next_items) {
                         s.items = next_items
+                        reconcile_pin(mut s)
                         return Effect.Save
                     }
                     Effect.None
@@ -305,6 +354,31 @@ pub fn reduce(mut s: State, move msg: Msg) -> Effect {
                 }
             }
             Effect.None
+        }
+        .ToggleFavorite { id } => {
+            let curr = false
+            let found = false
+            let i = 0u64
+            while i < s.items.len() {
+                if s.items[i].id == id {
+                    curr = s.items[i].favorite
+                    found = true
+                    break
+                }
+                i += 1u64
+            }
+            if !found { return Effect.None }
+            match try core.set_favorite(s.items.view_of(), id, !curr) {
+                .Ok(next_items) => {
+                    s.items = next_items
+                    reconcile_pin(mut s)
+                    Effect.Save
+                }
+                .Err(e) => {
+                    s.banner = Option.Some(e.message())
+                    Effect.None
+                }
+            }
         }
     }
 }

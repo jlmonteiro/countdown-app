@@ -384,3 +384,119 @@ test "copy round trips through paste" {
         _ => assert false
     }
 }
+
+test "toggle favorite saves" {
+    let s = State.new(sample_now()?)
+    s.items.push(make_cd("id1", "Trip", 2027i32, 2u8, 15u8, Option.None, false, false, "slate")?)
+    assert reduce(mut s, Msg.ToggleFavorite { id: "id1" }) == Effect.Save
+    assert s.items[0u64].favorite
+    assert reduce(mut s, Msg.ToggleFavorite { id: "id1" }) == Effect.Save
+    assert !s.items[0u64].favorite
+}
+
+test "fifth favorite shows Unfavorite one first" {
+    let s = State.new(sample_now()?)
+    s.items.push(make_cd("1", "A", 2027i32, 1u8, 1u8, Option.None, false, true, "slate")?)
+    s.items.push(make_cd("2", "B", 2027i32, 1u8, 2u8, Option.None, false, true, "slate")?)
+    s.items.push(make_cd("3", "C", 2027i32, 1u8, 3u8, Option.None, false, true, "slate")?)
+    s.items.push(make_cd("4", "D", 2027i32, 1u8, 4u8, Option.None, false, true, "slate")?)
+    s.items.push(make_cd("5", "E", 2027i32, 1u8, 5u8, Option.None, false, false, "slate")?)
+    assert reduce(mut s, Msg.ToggleFavorite { id: "5" }) == Effect.None
+    assert !s.items[4u64].favorite
+    assert s.banner == Option.Some("Unfavorite one first")
+}
+
+test "pin a spotlight item makes it the hero" {
+    let s = State.new(sample_now()?)
+    s.items.push(make_cd("1", "Soon", 2027i32, 1u8, 10u8, Option.None, false, false, "slate")?)
+    s.items.push(make_cd("2", "Later", 2027i32, 2u8, 10u8, Option.None, false, false, "dusk")?)
+    assert reduce(mut s, Msg.PinHero { id: "2" }) == Effect.None
+    assert s.pinned == Option.Some("2")
+    let spot = core.spotlight(s.items.view_of(), s.now)
+    assert core.hero(spot.view_of(), s.pinned, s.now) == Option.Some("2")
+}
+
+test "pin of a non-spotlight id is ignored" {
+    let s = State.new(sample_now()?)
+    s.items.push(make_cd("1", "A", 2027i32, 1u8, 1u8, Option.None, false, false, "slate")?)
+    s.items.push(make_cd("2", "B", 2027i32, 1u8, 2u8, Option.None, false, false, "slate")?)
+    s.items.push(make_cd("3", "C", 2027i32, 1u8, 3u8, Option.None, false, false, "slate")?)
+    s.items.push(make_cd("4", "D", 2027i32, 1u8, 4u8, Option.None, false, false, "slate")?)
+    s.items.push(make_cd("5", "E", 2027i32, 1u8, 5u8, Option.None, false, false, "slate")?)
+    assert reduce(mut s, Msg.PinHero { id: "5" }) == Effect.None
+    assert s.pinned == Option.None
+    assert reduce(mut s, Msg.PinHero { id: "missing" }) == Effect.None
+    assert s.pinned == Option.None
+}
+
+test "pin is dropped when the item leaves the spotlight" {
+    let s = State.new(sample_now()?)
+    s.items.push(make_cd("1", "A", 2027i32, 1u8, 1u8, Option.None, false, true, "slate")?)
+    s.items.push(make_cd("2", "B", 2027i32, 1u8, 2u8, Option.None, false, true, "slate")?)
+    s.items.push(make_cd("3", "C", 2027i32, 1u8, 3u8, Option.None, false, true, "slate")?)
+    s.items.push(make_cd("4", "D", 2027i32, 1u8, 4u8, Option.None, false, true, "slate")?)
+    s.items.push(make_cd("5", "E", 2027i32, 2u8, 5u8, Option.None, false, true, "slate")?)
+    // Wait: max 4 favorites; let's make id 4 non-favorite pushed out by 4 favorites
+    let s2 = State.new(sample_now()?)
+    s2.items.push(make_cd("1", "A", 2027i32, 1u8, 1u8, Option.None, false, true, "slate")?)
+    s2.items.push(make_cd("2", "B", 2027i32, 1u8, 2u8, Option.None, false, true, "slate")?)
+    s2.items.push(make_cd("3", "C", 2027i32, 1u8, 3u8, Option.None, false, true, "slate")?)
+    s2.items.push(make_cd("4", "D", 2027i32, 1u8, 4u8, Option.None, false, false, "slate")?)
+    s2.items.push(make_cd("5", "E", 2027i32, 2u8, 5u8, Option.None, false, true, "slate")?)
+    // Spotlight is [1, 2, 3, 5] (4 favorites); wait if 5 is not fav, spotlight is [1, 2, 3, 4], pin 4, then favorite 5? No, 4th fav:
+    let s3 = State.new(sample_now()?)
+    s3.items.push(make_cd("1", "A", 2027i32, 1u8, 1u8, Option.None, false, true, "slate")?)
+    s3.items.push(make_cd("2", "B", 2027i32, 1u8, 2u8, Option.None, false, true, "slate")?)
+    s3.items.push(make_cd("3", "C", 2027i32, 1u8, 3u8, Option.None, false, true, "slate")?)
+    s3.items.push(make_cd("4", "D", 2027i32, 1u8, 4u8, Option.None, false, false, "slate")?)
+    s3.items.push(make_cd("5", "E", 2027i32, 2u8, 5u8, Option.None, false, false, "slate")?)
+    let _ = reduce(mut s3, Msg.PinHero { id: "4" })
+    assert s3.pinned == Option.Some("4")
+    // Favoriting 5 pushes 4 out of spotlight
+    let _ = reduce(mut s3, Msg.ToggleFavorite { id: "5" })
+    assert s3.pinned == Option.None
+
+    // Deleting a pinned item also drops pin
+    let _ = reduce(mut s3, Msg.PinHero { id: "5" })
+    assert s3.pinned == Option.Some("5")
+    let _ = reduce(mut s3, Msg.OpenEdit { id: "5" })
+    let _ = reduce(mut s3, Msg.ConfirmDelete)
+    assert s3.pinned == Option.None
+}
+
+test "tick delay is 1000 for a timed hero, 60000 otherwise" {
+    let s = State.new(sample_now()?)
+    assert tick_delay_ms(s) == 60000u64
+
+    s.items.push(make_cd("1", "AllDay", 2027i32, 1u8, 10u8, Option.None, false, false, "slate")?)
+    assert tick_delay_ms(s) == 60000u64
+
+    let tm = Option.Some(std.time.TimeOfDay { hour: 10u8, minute: 0u8, second: 0u8, nano: 0u32 })
+    s.items.push(make_cd("2", "Timed", 2027i32, 1u8, 5u8, tm, false, false, "dusk")?)
+    assert tick_delay_ms(s) == 1000u64
+}
+
+test "tick updates now and recomputes the hero" {
+    let dt1 = std.time.DateTime {
+        date: std.time.date(2026i32, 12u8, 30u8)?,
+        time: std.time.TimeOfDay { hour: 23u8, minute: 59u8, second: 59u8, nano: 0u32 },
+    }
+    let dt2 = std.time.DateTime {
+        date: std.time.date(2026i32, 12u8, 31u8)?,
+        time: std.time.TimeOfDay { hour: 0u8, minute: 0u8, second: 0u8, nano: 0u32 },
+    }
+    let s = State.new(dt1)
+    s.items.push(make_cd("1", "NYE", 2026i32, 12u8, 31u8, Option.None, false, false, "slate")?)
+    assert core.remaining(s.items[0u64], s.now) == core.Remaining.AllDay { days: 1i64 }
+    s.now = dt2
+    let _ = reduce(mut s, Msg.Tick)
+    assert core.remaining(s.items[0u64], s.now) == core.Remaining.AllDay { days: 0i64 }
+}
+
+test "pin is never written to the file" {
+    let s = State.new(sample_now()?)
+    s.items.push(make_cd("id1", "Trip", 2027i32, 2u8, 15u8, Option.None, false, false, "slate")?)
+    let _ = reduce(mut s, Msg.PinHero { id: "id1" })
+    let encoded = core.encode_file(s.items.view_of())
+    assert !encoded.contains("pinned")
+}

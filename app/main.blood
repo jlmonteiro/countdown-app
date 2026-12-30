@@ -5,7 +5,13 @@ fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> need
     if (try now_local()) is .Ok(dt) {
         s.now = dt
     }
+    let is_tick = msg == Msg.Tick
+    let was_timed = tick_delay_ms(s) == 1000u64
     let eff = reduce(mut s, move msg)
+    let now_timed = tick_delay_ms(s) == 1000u64
+    if is_tick || (!was_timed && now_timed) {
+        cmds.after(std.time.millis(tick_delay_ms(s).to_i64()), Msg.Tick)
+    }
     match move eff {
         .None => ()
         .Save => {
@@ -43,6 +49,13 @@ pub fn main() -> u8 {
         st.items = loaded.items
         st.banner = loaded.banner
         st.window = win.clone()
+        ui.dispatch_with(
+            mut scene,
+            mut st,
+            Msg.Tick,
+            |s, mut v| { draw(s, mut v) },
+            |mut s, move m, move c| { on(mut s, move m, move c) },
+        )
         win.run_with(
             mut scene,
             mut st,
