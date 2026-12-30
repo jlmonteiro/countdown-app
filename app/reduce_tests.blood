@@ -265,3 +265,122 @@ test "unknown design id is kept on edit save" {
     assert reduce(mut s, Msg.Save) == Effect.Save
     assert s.items[0u64].design == "aurora-9"
 }
+
+test "paste fills the form from a valid code" {
+    let s = State.new(sample_now()?)
+    let _ = reduce(mut s, Msg.OpenNew)
+    let draft = core.Draft {
+        title: "Lisbon",
+        date: std.time.date(2027i32, 2u8, 15u8)?,
+        time: Option.Some(std.time.TimeOfDay { hour: 9u8, minute: 30u8, second: 0u8, nano: 0u32 }),
+        repeats_yearly: true,
+        favorite: true,
+        design: "dusk",
+    }
+    let code = core.encode_share(draft)
+    assert reduce(mut s, Msg.PasteShareCode) == Effect.ReadClipboard
+    assert reduce(mut s, Msg.ClipboardText { text: code }) == Effect.None
+    match s.modal {
+        .Create { form } => {
+            assert form.title == "Lisbon"
+            assert form.date == "2027-02-15"
+            assert form.has_time
+            assert form.time == "09:30"
+            assert form.yearly
+            assert !form.favorite
+            assert form.design == "dusk"
+            assert form.notice == Option.None
+        }
+        _ => assert false
+    }
+}
+
+test "paste of an invalid code leaves the form untouched and sets the message" {
+    let draft = core.Draft {
+        title: "Valid",
+        date: std.time.date(2027i32, 2u8, 15u8)?,
+        time: Option.None,
+        repeats_yearly: false,
+        favorite: false,
+        design: "slate",
+    }
+    let valid_code = core.encode_share(draft)
+    let trunc = valid_code[0u64..12u64].clone()
+
+    let over = "cd1:"
+    let i = 0u64
+    while i < 1025u64 {
+        over.push("A")
+        i += 1u64
+    }
+
+    let cases = Vec.new<(str, str)>()
+    cases.push(("", "Clipboard is empty"))
+    cases.push(("hello", "That isn't a share code"))
+    cases.push(("cd2:abc", "Made by a newer version of the app"))
+    cases.push((trunc, "This code is damaged"))
+    cases.push(("cd1:!!!", "This code is damaged"))
+    cases.push((over, "That isn't a share code"))
+
+    let j = 0u64
+    while j < cases.len() {
+        let s = State.new(sample_now()?)
+        let _ = reduce(mut s, Msg.OpenNew)
+        let _ = reduce(mut s, Msg.FormChanged { field: Field.Title, text: "Typed" })
+        let _ = reduce(mut s, Msg.ClipboardText { text: cases[j].0.clone() })
+        match s.modal {
+            .Create { form } => {
+                assert form.title == "Typed"
+                assert form.notice == Option.Some(cases[j].1.clone())
+            }
+            _ => assert false
+        }
+        j += 1u64
+    }
+}
+
+test "copy returns Effect.CopyText with a cd1: code and sets Copied" {
+    let s = State.new(sample_now()?)
+    s.items.push(make_cd("id1", "Lisbon", 2027i32, 2u8, 15u8, Option.None, false, true, "ember")?)
+    let _ = reduce(mut s, Msg.OpenEdit { id: "id1" })
+    let eff = reduce(mut s, Msg.CopyShareCode { id: "id1" })
+    match eff {
+        .CopyText { text } => {
+            assert text.starts_with("cd1:")
+        }
+        _ => assert false
+    }
+    match s.modal {
+        .Edit { form, .. } => assert form.notice == Option.Some("Copied")
+        _ => assert false
+    }
+}
+
+test "copy round trips through paste" {
+    let s = State.new(sample_now()?)
+    let tm = Option.Some(std.time.TimeOfDay { hour: 18u8, minute: 45u8, second: 0u8, nano: 0u32 })
+    s.items.push(make_cd("id1", "Party", 2027i32, 5u8, 1u8, tm, true, true, "dusk")?)
+    let _ = reduce(mut s, Msg.OpenEdit { id: "id1" })
+    let code = match reduce(mut s, Msg.CopyShareCode { id: "id1" }) {
+        .CopyText { text } => text
+        _ => {
+            assert false
+            ""
+        }
+    }
+    let _ = reduce(mut s, Msg.Cancel)
+    let _ = reduce(mut s, Msg.OpenNew)
+    let _ = reduce(mut s, Msg.ClipboardText { text: code })
+    match s.modal {
+        .Create { form } => {
+            assert form.title == "Party"
+            assert form.date == "2027-05-01"
+            assert form.has_time
+            assert form.time == "18:45"
+            assert form.yearly
+            assert !form.favorite
+            assert form.design == "dusk"
+        }
+        _ => assert false
+    }
+}

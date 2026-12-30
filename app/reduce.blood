@@ -254,5 +254,57 @@ pub fn reduce(mut s: State, move msg: Msg) -> Effect {
                 }
             }
         }
+        .CopyShareCode { id } => {
+            let code = ""
+            let i = 0u64
+            while i < s.items.len() {
+                if s.items[i].id == id {
+                    let c = s.items[i].clone()
+                    let draft = core.Draft {
+                        title: c.title,
+                        date: c.date,
+                        time: c.time,
+                        repeats_yearly: c.repeats_yearly,
+                        favorite: c.favorite,
+                        design: c.design,
+                    }
+                    code = core.encode_share(draft)
+                    break
+                }
+                i += 1u64
+            }
+            if code == "" {
+                return Effect.None
+            }
+            update_form(mut s.modal, |mut f| { f.notice = Option.Some("Copied") })
+            Effect.CopyText { text: code }
+        }
+        .PasteShareCode => Effect.ReadClipboard
+        .ClipboardText { text } => {
+            match try core.decode_share(text) {
+                .Ok(d) => {
+                    update_form(mut s.modal, |mut f| {
+                        f.title = d.title.clone()
+                        f.date = std.time.format_date(d.date)
+                        f.has_time = d.time.is_some()
+                        f.time = match d.time {
+                            .Some(t) => core.format_hhmm(t)
+                            .None => ""
+                        }
+                        f.yearly = d.repeats_yearly
+                        f.favorite = false
+                        f.design = d.design.clone()
+                        f.errors = FormErrors.empty()
+                        f.notice = Option.None
+                    })
+                }
+                .Err(e) => {
+                    update_form(mut s.modal, |mut f| {
+                        f.notice = Option.Some(e.message())
+                    })
+                }
+            }
+            Effect.None
+        }
     }
 }

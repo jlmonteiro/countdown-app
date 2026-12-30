@@ -15,8 +15,13 @@ fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> need
             }
             apply_save_result(mut s, ok)
         }
-        .CopyText { .. } => ()
-        .ReadClipboard => ()
+        .CopyText { text } => {
+            let _ = s.window.clipboard_write(text)
+        }
+        .ReadClipboard => {
+            let txt = s.window.clipboard_read() ?? ""
+            let _ = reduce(mut s, Msg.ClipboardText { text: txt })
+        }
     }
     move cmds
 }

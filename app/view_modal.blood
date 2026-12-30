@@ -1,0 +1,210 @@
+namespace app
+
+priv fn draw_field_error(err: Option<str>, key: str, mut v: ui.View<Msg>) {
+    if err is .Some(msg_txt) {
+        let err_st = v.style(ui.Style {
+            color: Option.Some(danger_color()),
+            font: font_caption(),
+        })
+        v.text(key, msg_txt, err_st)
+    }
+}
+
+priv fn draw_checkbox(key: str, label: str, checked: bool, move msg: Msg, mut v: ui.View<Msg>) {
+    let t = dark_theme()
+    let lbl_st = v.style(ui.Style {
+        color: Option.Some(t.text),
+        font: font_body(),
+    })
+    let check_box_st = v.style(ui.Style {
+        bg: Option.Some(if checked { t.accent } else { t.bg }),
+        border: Option.Some(if checked { t.accent } else { t.border }),
+        border_w: 1.0,
+        radius: 4.0,
+        color: Option.Some(t.text),
+        font: ui.Font { size_pt: 12.0, face: ui.FACE_SEMIBOLD },
+    })
+    v.row(key, ui.Box { gap: 10.0, align: .Center }) { mut v =>
+        v.col("${key}_box", ui.Box { w: .Fixed(18.0), h: .Fixed(18.0), align: .Center, justify: .Center, style: check_box_st }) { mut v =>
+            if checked {
+                v.text("${key}_chk", "✓", v.style(ui.Style { color: Option.Some(t.text), font: ui.Font { size_pt: 11.0, face: ui.FACE_SEMIBOLD } }))
+            }
+        }
+        v.text("${key}_lbl", label, lbl_st)
+    }
+    v.on_click(move msg)
+}
+
+priv fn draw_design_picker(selected: str, mut v: ui.View<Msg>) {
+    let t = dark_theme()
+    let lbl_st = v.style(ui.Style { color: Option.Some(t.muted), font: font_caption() })
+    let designs = all_designs()
+    v.col("design_section", ui.Box { w: .Fill, gap: 6.0 }) { mut v =>
+        v.text("design_lbl", "Design", lbl_st)
+        v.row("design_tiles", ui.Box { w: .Fill, gap: 10.0 }) { mut v =>
+            let i = 0u64
+            while i < designs.len() {
+                let d = designs[i].clone()
+                let is_sel = d.id == selected
+                let tile_st = v.style(ui.Style {
+                    gradient: Option.Some(ui.Gradient { from: d.from, to: d.to, vertical: true }),
+                    border: Option.Some(if is_sel { t.accent } else { t.border }),
+                    border_w: if is_sel { 2.0 } else { 1.0 },
+                    radius: 8.0,
+                    pad: ui.Insets.xy(12.0, 8.0),
+                    hover_bg: Option.Some(d.chip),
+                })
+                let name_st = v.style(ui.Style {
+                    color: Option.Some(d.ink),
+                    font: font_caption(),
+                })
+                v.col("tile_${d.id}", ui.Box { w: .Fill, h: .Fixed(48.0), justify: .End, style: tile_st }) { mut v =>
+                    v.text("tile_name_${d.id}", d.name, name_st)
+                }
+                v.on_click(Msg.PickDesign { id: d.id.clone() })
+                i += 1u64
+            }
+        }
+    }
+}
+
+pub fn modal(s: State, mut v: ui.View<Msg>) {
+    let (is_create, edit_id, form, confirm_delete) = match s.modal {
+        .Closed => return
+        .Create { form } => (true, "", form.clone(), false)
+        .Edit { id, form, confirm_delete } => (false, id.clone(), form.clone(), confirm_delete)
+    }
+
+    let t = dark_theme()
+    let backdrop_st = v.style(ui.Style {
+        overlay: true,
+        blocks_input: true,
+        bg: Option.Some(ui.Color.from_rgb(0x000000u32, 0.55)),
+    })
+    let card_st = v.style(ui.Style {
+        bg: Option.Some(t.surface),
+        border: Option.Some(t.border),
+        border_w: 1.0,
+        radius: 16.0,
+        pad: ui.Insets.all(24.0),
+        shadow_blur: 24.0,
+        shadow_dy: 8.0,
+        shadow_alpha: 0.4,
+    })
+    let title_st = v.style(ui.Style {
+        color: Option.Some(t.text),
+        font: ui.Font { size_pt: 20.0, face: ui.FACE_SEMIBOLD },
+    })
+    let lbl_st = v.style(ui.Style {
+        color: Option.Some(t.muted),
+        font: font_caption(),
+    })
+    let field_st = v.style(ui.Style {
+        bg: Option.Some(t.bg),
+        border: Option.Some(t.border),
+        border_w: 1.0,
+        radius: 8.0,
+        pad: ui.Insets.xy(12.0, 8.0),
+        color: Option.Some(t.text),
+        font: font_body(),
+    })
+    let field_spec = ui.FieldSpec {
+        w: .Fill,
+        h: .Fixed(36.0),
+        style: field_st,
+    }
+    let secondary_btn_st = v.style(ui.Style {
+        bg: Option.Some(t.border),
+        hover_bg: Option.Some(t.subtle),
+        color: Option.Some(t.text),
+        radius: 8.0,
+        pad: ui.Insets.xy(14.0, 8.0),
+        font: ui.Font { size_pt: 13.0, face: ui.FACE_SEMIBOLD },
+    })
+    let primary_btn_st = v.style(ui.Style {
+        bg: Option.Some(t.accent),
+        color: Option.Some(t.text),
+        radius: 8.0,
+        pad: ui.Insets.xy(16.0, 8.0),
+        font: ui.Font { size_pt: 13.0, face: ui.FACE_SEMIBOLD },
+    })
+    let danger_btn_st = v.style(ui.Style {
+        bg: Option.Some(t.bg),
+        border: Option.Some(danger_color()),
+        border_w: 1.0,
+        color: Option.Some(danger_color()),
+        radius: 8.0,
+        pad: ui.Insets.xy(12.0, 8.0),
+        font: ui.Font { size_pt: 13.0, face: ui.FACE_SEMIBOLD },
+    })
+
+    v.col("modal_backdrop", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, style: backdrop_st }) { mut v =>
+        v.col("modal_card", ui.Box { w: .Fixed(460.0), gap: 14.0, style: card_st }) { mut v =>
+            v.row("modal_hdr", ui.Box { w: .Fill, align: .Center, justify: .SpaceBetween }) { mut v =>
+                v.text("modal_title", if is_create { "New countdown" } else { "Edit countdown" }, title_st)
+                if is_create {
+                    v.button_styled("paste_btn", "Paste share code", secondary_btn_st, Msg.PasteShareCode)
+                } else {
+                    v.button_styled("copy_btn", "Copy share code", secondary_btn_st, Msg.CopyShareCode { id: edit_id.clone() })
+                }
+            }
+
+            if form.notice is .Some(n_txt) {
+                let is_ok = n_txt == "Copied"
+                let n_color = if is_ok {
+                    ui.Color.from_rgb(ui.tokens.Theme.Dark.ink(ui.tokens.Ink.Ok).rgb, 1.0)
+                } else {
+                    danger_color()
+                }
+                v.text("modal_notice", n_txt, v.style(ui.Style { color: Option.Some(n_color), font: font_caption() }))
+            }
+
+            v.col("f_title_grp", ui.Box { w: .Fill, gap: 4.0 }) { mut v =>
+                v.text("f_title_lbl", "Title", lbl_st)
+                v.field("f_title", "Title", form.title, field_spec, |move txt| { Msg.FormChanged { field: Field.Title, text: txt } })
+                draw_field_error(form.errors.title, "f_title_err", mut v)
+            }
+
+            draw_design_picker(form.design, mut v)
+
+            v.col("f_date_grp", ui.Box { w: .Fill, gap: 4.0 }) { mut v =>
+                v.text("f_date_lbl", "Date (YYYY-MM-DD)", lbl_st)
+                v.field("f_date", "YYYY-MM-DD", form.date, field_spec, |move txt| { Msg.FormChanged { field: Field.Date, text: txt } })
+                draw_field_error(form.errors.date, "f_date_err", mut v)
+            }
+
+            draw_checkbox("f_has_time", "Set a time", form.has_time, Msg.SetHasTime { on: !form.has_time }, mut v)
+
+            if form.has_time {
+                v.col("f_time_grp", ui.Box { w: .Fill, gap: 4.0 }) { mut v =>
+                    v.text("f_time_lbl", "Time (HH:MM)", lbl_st)
+                    v.field("f_time", "HH:MM", form.time, field_spec, |move txt| { Msg.FormChanged { field: Field.Time, text: txt } })
+                    draw_field_error(form.errors.time, "f_time_err", mut v)
+                }
+            }
+
+            draw_checkbox("f_yearly", "Repeats every year", form.yearly, Msg.SetYearly { on: !form.yearly }, mut v)
+
+            v.col("f_fav_grp", ui.Box { w: .Fill, gap: 4.0 }) { mut v =>
+                draw_checkbox("f_fav", "Favorite", form.favorite, Msg.SetFavorite { on: !form.favorite }, mut v)
+                draw_field_error(form.errors.favorite, "f_fav_err", mut v)
+            }
+
+            v.row("modal_actions", ui.Box { w: .Fill, align: .Center, justify: .SpaceBetween }) { mut v =>
+                if !is_create {
+                    if confirm_delete {
+                        v.button_styled("del_confirm_btn", "Confirm delete", danger_btn_st, Msg.ConfirmDelete)
+                    } else {
+                        v.button_styled("del_btn", "Delete", danger_btn_st, Msg.RequestDelete)
+                    }
+                } else {
+                    v.col("del_spacer", ui.Box { w: .Fixed(1.0) }) { mut _v => () }
+                }
+                v.row("modal_right_btns", ui.Box { gap: 10.0, align: .Center }) { mut v =>
+                    v.button_styled("cancel_btn", "Cancel", secondary_btn_st, Msg.Cancel)
+                    v.button_styled("save_btn", "Save", primary_btn_st, Msg.Save)
+                }
+            }
+        }
+    }
+}

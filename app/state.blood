@@ -73,6 +73,9 @@ pub enum Msg {
     Cancel
     RequestDelete
     ConfirmDelete
+    CopyShareCode { id: str }
+    PasteShareCode
+    ClipboardText { text: str }
 }
 
 @derive(Eq)

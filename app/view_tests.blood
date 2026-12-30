@@ -129,3 +129,58 @@ test "720 wide hides chips for a one-line clock" {
     assert !has_text(scene, "hrs")
     assert has_text(scene, "08h 23m 41s")
 }
+
+test "modal shows one tile per design with names" {
+    let st = State.new(test_now()?)
+    let _ = reduce(mut st, Msg.OpenNew)
+    let scene = render_at(st, 960.0, 640.0)
+    assert has_text(scene, "Slate")
+    assert has_text(scene, "Dusk")
+    assert has_text(scene, "Ember")
+}
+
+test "time field hidden until the toggle" {
+    let st = State.new(test_now()?)
+    let _ = reduce(mut st, Msg.OpenNew)
+    let scene1 = render_at(st, 960.0, 640.0)
+    assert !has_text(scene1, "Time (HH:MM)")
+    let _ = reduce(mut st, Msg.SetHasTime { on: true })
+    let scene2 = render_at(st, 960.0, 640.0)
+    assert has_text(scene2, "Time (HH:MM)")
+}
+
+test "errors render as text under their field" {
+    let st = State.new(test_now()?)
+    let _ = reduce(mut st, Msg.OpenNew)
+    let _ = reduce(mut st, Msg.FormChanged { field: Field.Date, text: "bad" })
+    let _ = reduce(mut st, Msg.Save)
+    let scene = render_at(st, 960.0, 640.0)
+    assert has_text(scene, "Enter a title")
+    assert has_text(scene, "Use YYYY-MM-DD")
+}
+
+test "delete asks for confirmation" {
+    let st = State.new(test_now()?)
+    st.items.push(make_cd("id1", "Trip", 2027i32, 2u8, 15u8, Option.None, false, false, "slate")?)
+    let _ = reduce(mut st, Msg.OpenEdit { id: "id1" })
+    let scene1 = render_at(st, 960.0, 640.0)
+    assert has_text(scene1, "Delete")
+    assert !has_text(scene1, "Confirm delete")
+    let _ = reduce(mut st, Msg.RequestDelete)
+    let scene2 = render_at(st, 960.0, 640.0)
+    assert has_text(scene2, "Confirm delete")
+}
+
+test "edit modal has copy, create modal has paste" {
+    let st = State.new(test_now()?)
+    st.items.push(make_cd("id1", "Trip", 2027i32, 2u8, 15u8, Option.None, false, false, "slate")?)
+    let _ = reduce(mut st, Msg.OpenNew)
+    let scene1 = render_at(st, 960.0, 640.0)
+    assert has_text(scene1, "Paste share code")
+    assert !has_text(scene1, "Copy share code")
+
+    let _ = reduce(mut st, Msg.OpenEdit { id: "id1" })
+    let scene2 = render_at(st, 960.0, 640.0)
+    assert has_text(scene2, "Copy share code")
+    assert !has_text(scene2, "Paste share code")
+}
