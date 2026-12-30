@@ -1,0 +1,69 @@
+namespace app
+
+pub struct Design {
+    id: str
+    name: str
+    from: ui.Color
+    to: ui.Color
+    scrim: ui.Color
+    scrim_top: ui.Color
+    ink: ui.Color
+    ink_quiet: ui.Color
+    chip: ui.Color
+}
+
+fn slate_design() -> Design {
+    Design {
+        id: "slate",
+        name: "Slate",
+        from: ui.Color.from_rgb(0x1F2937u32, 1.0),
+        to: ui.Color.from_rgb(0x3F4A5Cu32, 1.0),
+        scrim: ui.Color.from_rgb(0x000000u32, 0.20),
+        scrim_top: ui.Color.from_rgb(0x000000u32, 0.0),
+        ink: ui.Color.from_rgb(0xF4F4F5u32, 1.0),
+        ink_quiet: ui.Color.from_rgb(0xE4E4E7u32, 1.0),
+        chip: ui.Color.from_rgb(0x000000u32, 0.25),
+    }
+}
+
+fn dusk_design() -> Design {
+    Design {
+        id: "dusk",
+        name: "Dusk",
+        from: ui.Color.from_rgb(0x2B1B4Du32, 1.0),
+        to: ui.Color.from_rgb(0x8A3A7Au32, 1.0),
+        scrim: ui.Color.from_rgb(0x000000u32, 0.30),
+        scrim_top: ui.Color.from_rgb(0x000000u32, 0.0),
+        ink: ui.Color.from_rgb(0xF4F4F5u32, 1.0),
+        ink_quiet: ui.Color.from_rgb(0xE4E4E7u32, 1.0),
+        chip: ui.Color.from_rgb(0x000000u32, 0.25),
+    }
+}
+
+fn ember_design() -> Design {
+    Design {
+        id: "ember",
+        name: "Ember",
+        from: ui.Color.from_rgb(0x3D0F12u32, 1.0),
+        to: ui.Color.from_rgb(0xC2452Bu32, 1.0),
+        scrim: ui.Color.from_rgb(0x000000u32, 0.35),
+        scrim_top: ui.Color.from_rgb(0x000000u32, 0.0),
+        ink: ui.Color.from_rgb(0xF4F4F5u32, 1.0),
+        ink_quiet: ui.Color.from_rgb(0xE4E4E7u32, 1.0),
+        chip: ui.Color.from_rgb(0x000000u32, 0.25),
+    }
+}
+
+pub fn all_designs() -> Vec<Design> {
+    let out = Vec.new<Design>()
+    out.push(slate_design())
+    out.push(dusk_design())
+    out.push(ember_design())
+    out
+}
+
+pub fn design_for(id: str) -> Design {
+    if id == "dusk" { return dusk_design() }
+    if id == "ember" { return ember_design() }
+    slate_design()
+}

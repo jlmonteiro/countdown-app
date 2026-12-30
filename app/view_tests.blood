@@ -23,15 +23,109 @@ fn has_text(scene: ui.Scene<Msg>, needle: str) -> bool {
     false
 }
 
-test "header shows title and New" {
-    let now = std.time.DateTime {
+fn test_now() -> std.time.DateTime fails { std.Malformed } {
+    std.time.DateTime {
         date: std.time.date(2026i32, 12u8, 30u8)?,
         time: std.time.TimeOfDay { hour: 12u8, minute: 0u8, second: 0u8, nano: 0u32 },
     }
-    let st = State.new(now)
-    let scene = ui.Scene.open<Msg>(64u64, 960.0, 640.0)
+}
+
+fn render_at(st: State, w: f32, h: f32) -> ui.Scene<Msg> {
+    let scene = ui.Scene.open<Msg>(256u64, w, h)
     let shell = ui.FakeShell {}
     let _ = scene.step_outline_with(st, mut shell, ui.OutlineText {}, |s, mut v| { draw(s, mut v) })
+    scene
+}
+
+test "header shows title and New" {
+    let st = State.new(test_now()?)
+    let scene = render_at(st, 960.0, 640.0)
     assert has_text(scene, "Countdowns")
     assert has_text(scene, "+ New")
+}
+
+test "empty state when no countdowns" {
+    let st = State.new(test_now()?)
+    let scene = render_at(st, 960.0, 640.0)
+    assert has_text(scene, "No countdowns yet")
+    assert !has_text(scene, "All others")
+}
+
+test "one countdown shows hero only" {
+    let st = State.new(test_now()?)
+    st.items.push(make_cd("1", "Trip", 2027i32, 1u8, 10u8, Option.None, false, false, "dusk")?)
+    let scene = render_at(st, 960.0, 640.0)
+    assert has_text(scene, "Trip")
+    assert !has_text(scene, "All others")
+}
+
+test "five countdowns show hero, three cards and one list row" {
+    let st = State.new(test_now()?)
+    st.items.push(make_cd("1", "First", 2027i32, 1u8, 10u8, Option.None, false, false, "dusk")?)
+    st.items.push(make_cd("2", "Second", 2027i32, 2u8, 10u8, Option.None, false, false, "ember")?)
+    st.items.push(make_cd("3", "Third", 2027i32, 3u8, 10u8, Option.None, false, false, "slate")?)
+    st.items.push(make_cd("4", "Fourth", 2027i32, 4u8, 10u8, Option.None, false, false, "dusk")?)
+    st.items.push(make_cd("5", "Fifth", 2027i32, 5u8, 10u8, Option.None, false, false, "slate")?)
+    let scene = render_at(st, 960.0, 640.0)
+    assert has_text(scene, "First")
+    assert has_text(scene, "Second")
+    assert has_text(scene, "Third")
+    assert has_text(scene, "Fourth")
+    assert has_text(scene, "All others")
+    assert has_text(scene, "Fifth")
+}
+
+test "all-day hero shows days and no clock" {
+    let st = State.new(test_now()?)
+    st.items.push(make_cd("1", "AllDay", 2027i32, 1u8, 10u8, Option.None, false, false, "slate")?)
+    let scene = render_at(st, 960.0, 640.0)
+    assert has_text(scene, "days")
+    assert !has_text(scene, "hrs")
+    assert !has_text(scene, "sec")
+}
+
+test "timed hero shows hrs min sec chips" {
+    let st = State.new(test_now()?)
+    let tm = Option.Some(std.time.TimeOfDay { hour: 20u8, minute: 23u8, second: 41u8, nano: 0u32 })
+    st.items.push(make_cd("1", "Timed", 2027i32, 1u8, 10u8, tm, false, false, "dusk")?)
+    let scene = render_at(st, 960.0, 640.0)
+    assert has_text(scene, "hrs")
+    assert has_text(scene, "min")
+    assert has_text(scene, "sec")
+}
+
+test "passed one-off sits last in the list" {
+    let st = State.new(test_now()?)
+    st.items.push(make_cd("1", "OldOne", 2025i32, 1u8, 1u8, Option.None, false, false, "slate")?)
+    st.items.push(make_cd("2", "FutureOne", 2027i32, 1u8, 10u8, Option.None, false, false, "slate")?)
+    let scene = render_at(st, 960.0, 640.0)
+    assert has_text(scene, "FutureOne")
+    assert has_text(scene, "OldOne")
+    assert has_text(scene, "Passed")
+}
+
+test "100-character title does not panic" {
+    let st = State.new(test_now()?)
+    let t100 = "aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff gggggggggg hhhhhhhhhh iiiiiiiiii j"
+    st.items.push(make_cd("1", t100, 2027i32, 1u8, 10u8, Option.None, false, false, "slate")?)
+    let scene = render_at(st, 960.0, 640.0)
+    assert has_text(scene, t100)
+}
+
+test "banner renders its text and dismiss" {
+    let st = State.new(test_now()?)
+    st.banner = Option.Some("Storage warning")
+    let scene = render_at(st, 960.0, 640.0)
+    assert has_text(scene, "Storage warning")
+    assert has_text(scene, "Dismiss")
+}
+
+test "720 wide hides chips for a one-line clock" {
+    let st = State.new(test_now()?)
+    let tm = Option.Some(std.time.TimeOfDay { hour: 20u8, minute: 23u8, second: 41u8, nano: 0u32 })
+    st.items.push(make_cd("1", "Timed", 2027i32, 1u8, 10u8, tm, false, false, "dusk")?)
+    st.items.push(make_cd("2", "Other", 2027i32, 2u8, 10u8, Option.None, false, false, "slate")?)
+    let scene = render_at(st, 720.0, 640.0)
+    assert !has_text(scene, "hrs")
+    assert has_text(scene, "08h 23m 41s")
 }

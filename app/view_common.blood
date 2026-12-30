@@ -1,0 +1,53 @@
+namespace app
+
+pub fn pad2(n: u64) -> str {
+    if n < 10u64 {
+        "0${n}"
+    } else {
+        "${n}"
+    }
+}
+
+pub fn format_date_label(d: std.time.Date) -> str {
+    let wd = std.time.weekday_short(std.time.weekday(d))
+    let mo = std.time.month_short(d.month)
+    let day_num: u8 = d.day
+    "${wd}, ${day_num} ${mo} ${d.year}"
+}
+
+pub fn banner(s: State, mut v: ui.View<Msg>) {
+    let msg_txt = match s.banner {
+        .Some(txt) => txt
+        .None => return
+    }
+    let t = dark_theme()
+    let bar_st = v.style(ui.Style {
+        bg: Option.Some(t.surface),
+        border: Option.Some(danger_color()),
+        border_w: 1.0,
+        radius: 8.0,
+        pad: ui.Insets.xy(14.0, 10.0),
+    })
+    let glyph_st = v.style(ui.Style {
+        color: Option.Some(danger_color()),
+        font: ui.Font { size_pt: 13.0, face: ui.FACE_SEMIBOLD },
+    })
+    let text_st = v.style(ui.Style {
+        color: Option.Some(t.text),
+        font: font_body(),
+    })
+    let dismiss_st = v.style(ui.Style {
+        color: Option.Some(t.muted),
+        hover_bg: Option.Some(t.border),
+        radius: 6.0,
+        pad: ui.Insets.xy(8.0, 4.0),
+        font: font_caption(),
+    })
+    v.row("banner", ui.Box { w: .Fill, align: .Center, justify: .SpaceBetween, style: bar_st }) { mut v =>
+        v.row("banner_left", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            v.text("banner_glyph", "!", glyph_st)
+            v.text("banner_text", msg_txt, text_st)
+        }
+        v.button_styled("banner_dismiss", "Dismiss", dismiss_st, Msg.DismissBanner)
+    }
+}

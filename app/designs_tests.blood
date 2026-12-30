@@ -1,0 +1,34 @@
+namespace app
+
+test "table matches the spec" {
+    let all = all_designs()
+    assert all.len() == 3u64
+
+    assert all[0u64].id == "slate"
+    assert all[0u64].name == "Slate"
+    assert all[0u64].from == ui.Color.from_rgb(0x1F2937u32, 1.0)
+    assert all[0u64].to == ui.Color.from_rgb(0x3F4A5Cu32, 1.0)
+    assert all[0u64].scrim == ui.Color.from_rgb(0x000000u32, 0.20)
+    assert all[0u64].scrim_top == ui.Color.from_rgb(0x000000u32, 0.0)
+    assert all[0u64].ink == ui.Color.from_rgb(0xF4F4F5u32, 1.0)
+    assert all[0u64].ink_quiet == ui.Color.from_rgb(0xE4E4E7u32, 1.0)
+    assert all[0u64].chip == ui.Color.from_rgb(0x000000u32, 0.25)
+
+    assert all[1u64].id == "dusk"
+    assert all[1u64].name == "Dusk"
+    assert all[1u64].from == ui.Color.from_rgb(0x2B1B4Du32, 1.0)
+    assert all[1u64].to == ui.Color.from_rgb(0x8A3A7Au32, 1.0)
+    assert all[1u64].scrim == ui.Color.from_rgb(0x000000u32, 0.30)
+
+    assert all[2u64].id == "ember"
+    assert all[2u64].name == "Ember"
+    assert all[2u64].from == ui.Color.from_rgb(0x3D0F12u32, 1.0)
+    assert all[2u64].to == ui.Color.from_rgb(0xC2452Bu32, 1.0)
+    assert all[2u64].scrim == ui.Color.from_rgb(0x000000u32, 0.35)
+}
+
+test "unknown id falls back to slate" {
+    let d = design_for("aurora-9")
+    assert d.id == "slate"
+    assert d.name == "Slate"
+}

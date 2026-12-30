@@ -3,6 +3,8 @@ namespace app
 pub const TOP_INSET: f32 = 40.0
 pub const PAGE_PAD: f32 = 24.0
 pub const SECTION_GAP: f32 = 20.0
+pub const SPOTLIGHT_COL_W: f32 = 280.0
+pub const HERO_COLLAPSE_W: f32 = 480.0
 
 pub fn dark_theme() -> ui.Theme {
     ui.Theme.dark()
@@ -10,4 +12,46 @@ pub fn dark_theme() -> ui.Theme {
 
 pub fn font_title() -> ui.Font {
     ui.Font { size_pt: 22.0, face: ui.FACE_SEMIBOLD }
+}
+
+pub fn font_hero_title() -> ui.Font {
+    ui.Font { size_pt: 20.0, face: ui.FACE_SEMIBOLD }
+}
+
+pub fn font_card_title() -> ui.Font {
+    ui.Font { size_pt: 14.0, face: ui.FACE_SEMIBOLD }
+}
+
+pub fn font_body() -> ui.Font {
+    ui.Font { size_pt: 13.0, face: ui.FACE_REGULAR }
+}
+
+pub fn font_caption() -> ui.Font {
+    ui.Font { size_pt: 12.0, face: ui.FACE_REGULAR }
+}
+
+pub fn font_tabular(size_pt: f32) -> ui.Font {
+    ui.Font { size_pt: size_pt, face: ui.FACE_TABULAR_MONO }
+}
+
+pub fn digits_of(days: u64) -> u64 {
+    if days == 0u64 { return 1u64 }
+    let n = days
+    let d = 0u64
+    while n > 0u64 {
+        n /= 10u64
+        d += 1u64
+    }
+    d
+}
+
+pub fn hero_size(digits: u64) -> f32 {
+    if digits <= 2u64 { return 144.0 }
+    if digits == 3u64 { return 128.0 }
+    if digits == 4u64 { return 88.0 }
+    72.0
+}
+
+pub fn danger_color() -> ui.Color {
+    ui.Color.from_rgb(ui.tokens.Theme.Dark.ink(ui.tokens.Ink.Danger).rgb, 1.0)
 }

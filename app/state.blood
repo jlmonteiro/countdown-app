@@ -5,10 +5,11 @@ pub enum Modal {
     Closed
 }
 
-@derive(Copy, Eq)
+@derive(Eq)
 pub enum Msg {
     Tick
     DismissBanner
+    PinHero { id: str }
 }
 
 @derive(Eq)

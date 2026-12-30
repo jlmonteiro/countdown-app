@@ -13,5 +13,6 @@ pub fn reduce(mut s: State, move msg: Msg) -> Effect {
             s.banner = Option.None
             Effect.None
         }
+        .PinHero { .. } => Effect.None
     }
 }
