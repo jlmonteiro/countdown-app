@@ -7,7 +7,7 @@ Format: date, what happened, what to do next time. Mark each entry **verified** 
 ## Setup
 
 - 2026-12-30 **verified:** the MCP server starts from the committed `.mcp.json` with relative `--automation-read-root` / `--automation-write-root` set to `docs/design`, when run from the repo root. Running from another directory is unverified.
-- 2026-12-30 **verified:** a sample file was created at `docs/design/figcraft/sample.figcraft` and a PNG exported to `docs/design/png/countdown-home.png`.
+- 2026-12-30 **verified:** a throwaway sample file was created and a PNG exported inside `docs/design/` to prove the setup (both since deleted).
 - 2026-12-30 **from docs:** the server exposes 27 tools and 8 prompts, and the backend runs headless (no window).
 
 ## Open questions
@@ -18,7 +18,7 @@ Format: date, what happened, what to do next time. Mark each entry **verified** 
 
 ## Log
 
-- 2026-12-30 **verified:** `sample.figcraft` is a 390x844 mobile frame, wrong shape for this app. Tokens live in a new `countdown.figcraft`; screens will be separate files or pages.
+- 2026-12-30 **verified:** The throwaway sample was a 390x844 mobile frame, wrong shape for this app. Tokens live in a new `countdown.figcraft`; screens will be separate files or pages.
 - 2026-12-30 **verified:** `file.new` then `batch` of `variable.createCollection` + `variable.create` built 4 collections and 28 variables in one undo step. `variable.create` takes the collection by *name*. `variable.list` returns colors as 0..1 floats, not hex. `save_file` with a path inside `docs/design/` works for a new document.
 - 2026-12-30 **verified (from the toolchain's `pkg.sig`, signatures only, not behavior):** `ui.tokens.Ink` is `Title, Text, Quiet, Faint, Accent, Link, Ok, Warn, Danger, Code`. `ui.Theme` has only 7 colors (bg, surface, border, text, muted, subtle, accent). `ui.Style` has `gradient`, `shadow_blur/dy/alpha`, `hover_color`, `hover_border`, `squircle`, `frost`/`glass`. This contradicts the UX spec's "unverified: gradients or shadows"; they exist as fields but whether they render is still unverified. `~/.blood/.../guide/ui.md` says there is no `hover_color`/`hover_border`, which conflicts with the signatures.
 - 2026-12-30 **verified (package source):** `blood pkg add ui` needs `--allow-ffi --allow-callback blood_ui_live_relayout_cb`; it then fetches sources to `~/.cache/blood/v1/pkgs/<hash>/`. Reading those sources beats grepping `pkg.sig`, which has signatures only. Real palettes live in `ui.tokens` `theme.blood` (`DARK_TONES`, `DARK_INKS`) and `ui` `view.blood` (`Theme.dark()`).
