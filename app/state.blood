@@ -1,8 +1,60 @@
 namespace app
 
-@derive(Copy)
+@derive(Eq)
+pub struct FormErrors {
+    title: Option<str>
+    date: Option<str>
+    time: Option<str>
+    favorite: Option<str>
+}
+
+pub fn FormErrors.empty() -> FormErrors {
+    FormErrors {
+        title: Option.None,
+        date: Option.None,
+        time: Option.None,
+        favorite: Option.None,
+    }
+}
+
+@derive(Eq)
+pub struct Form {
+    title: str
+    date: str
+    has_time: bool
+    time: str
+    yearly: bool
+    favorite: bool
+    design: str
+    errors: FormErrors
+    notice: Option<str>
+}
+
+pub fn Form.empty() -> Form {
+    Form {
+        title: "",
+        date: "",
+        has_time: false,
+        time: "",
+        yearly: false,
+        favorite: false,
+        design: core.DEFAULT_DESIGN,
+        errors: FormErrors.empty(),
+        notice: Option.None,
+    }
+}
+
 pub enum Modal {
     Closed
+    Create { form: Form }
+    Edit { id: str, form: Form, confirm_delete: bool }
+}
+
+@derive(Copy, Eq)
+pub enum Field {
+    Title
+    Date
+    Time
 }
 
 @derive(Eq)
@@ -10,6 +62,17 @@ pub enum Msg {
     Tick
     DismissBanner
     PinHero { id: str }
+    OpenNew
+    OpenEdit { id: str }
+    FormChanged { field: Field, text: str }
+    SetHasTime { on: bool }
+    SetYearly { on: bool }
+    SetFavorite { on: bool }
+    PickDesign { id: str }
+    Save
+    Cancel
+    RequestDelete
+    ConfirmDelete
 }
 
 @derive(Eq)
@@ -26,6 +89,7 @@ pub struct State {
     modal: Modal
     banner: Option<str>
     now: std.time.DateTime
+    clock_ns: i64
     window: ui.Window
 }
 
@@ -36,6 +100,7 @@ pub fn State.new(now: std.time.DateTime) -> State {
         modal: Modal.Closed,
         banner: Option.None,
         now: now,
+        clock_ns: 0i64,
         window: ui.Window.headless(.Dark),
     }
 }

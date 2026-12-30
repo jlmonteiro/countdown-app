@@ -6,6 +6,133 @@ pub fn apply_save_result(mut s: State, ok: bool) {
     }
 }
 
+priv fn has_id(items: [core.Countdown], id: str) -> bool {
+    let i = 0u64
+    while i < items.len() {
+        if items[i].id == id { return true }
+        i += 1u64
+    }
+    false
+}
+
+pub fn new_id(items: [core.Countdown], clock_ns: i64) -> str {
+    let n = clock_ns
+    loop {
+        let candidate = "c${n}"
+        if !has_id(items, candidate.clone()) {
+            return candidate
+        }
+        n += 1i64
+    }
+}
+
+priv fn form_from_countdown(c: core.Countdown) -> Form {
+    let time_str = match c.time {
+        .Some(t) => core.format_hhmm(t)
+        .None => ""
+    }
+    Form {
+        title: c.title.clone(),
+        date: std.time.format_date(c.date),
+        has_time: c.time.is_some(),
+        time: time_str,
+        yearly: c.repeats_yearly,
+        favorite: c.favorite,
+        design: c.design.clone(),
+        errors: FormErrors.empty(),
+        notice: Option.None,
+    }
+}
+
+priv fn update_form(mut m: Modal, f: |mut Form| -> ()) {
+    m = match move m {
+        .Closed => Modal.Closed
+        .Create { form } => {
+            f(mut form)
+            Modal.Create { form: form }
+        }
+        .Edit { id, form, confirm_delete } => {
+            f(mut form)
+            Modal.Edit { id: id, form: form, confirm_delete: confirm_delete }
+        }
+    }
+}
+
+priv fn validate_and_save(mut s: State, is_create: bool, edit_id: str, mut form: Form) -> bool {
+    form.errors = FormErrors.empty()
+    let has_err = false
+
+    if (try core.validate_title(form.title.clone())) is .Err(e) {
+        form.errors.title = Option.Some(e.message())
+        has_err = true
+    }
+
+    let parsed_date: Option<std.time.Date> = match try std.time.parse_date(form.date.clone()) {
+        .Ok(d) => Option.Some(d)
+        .Err(_) => {
+            form.errors.date = Option.Some("Use YYYY-MM-DD")
+            has_err = true
+            Option.None
+        }
+    }
+
+    let parsed_time: Option<std.time.TimeOfDay> = if form.has_time {
+        match core.parse_hhmm(form.time.clone()) {
+            .Some(t) => Option.Some(t)
+            .None => {
+                form.errors.time = Option.Some("Use HH:MM")
+                has_err = true
+                Option.None
+            }
+        }
+    } else {
+        Option.None
+    }
+
+    if has_err {
+        return false
+    }
+
+    let date_val = match parsed_date {
+        .Some(d) => d
+        .None => return false
+    }
+
+    let draft = core.Draft {
+        title: form.title.clone(),
+        date: date_val,
+        time: parsed_time,
+        repeats_yearly: form.yearly,
+        favorite: form.favorite,
+        design: form.design.clone(),
+    }
+
+    let res = if is_create {
+        let id = new_id(s.items.view_of(), s.clock_ns)
+        try core.add(s.items.view_of(), draft, id)
+    } else {
+        try core.update(s.items.view_of(), edit_id, draft)
+    }
+
+    match res {
+        .Ok(next_items) => {
+            s.items = next_items
+            true
+        }
+        .Err(e) => {
+            match e {
+                .TitleEmpty => form.errors.title = Option.Some(e.message())
+                .TitleTooLong => form.errors.title = Option.Some(e.message())
+                .TooManyFavorites => form.errors.favorite = Option.Some(e.message())
+                .InvalidDesign => form.notice = Option.Some(e.message())
+                .DuplicateId => form.notice = Option.Some(e.message())
+                .NotFound => form.notice = Option.Some(e.message())
+            }
+            false
+        }
+    }
+}
+
 pub fn reduce(mut s: State, move msg: Msg) -> Effect {
     match move msg {
         .Tick => Effect.None
@@ -14,5 +141,118 @@ pub fn reduce(mut s: State, move msg: Msg) -> Effect {
             Effect.None
         }
         .PinHero { .. } => Effect.None
+        .OpenNew => {
+            s.modal = Modal.Create { form: Form.empty() }
+            Effect.None
+        }
+        .OpenEdit { id } => {
+            let i = 0u64
+            while i < s.items.len() {
+                if s.items[i].id == id {
+                    s.modal = Modal.Edit {
+                        id: id.clone(),
+                        form: form_from_countdown(s.items[i].clone()),
+                        confirm_delete: false,
+                    }
+                    break
+                }
+                i += 1u64
+            }
+            Effect.None
+        }
+        .FormChanged { field, text } => {
+            update_form(mut s.modal, |mut f| {
+                match field {
+                    .Title => {
+                        f.title = text.clone()
+                        f.errors.title = Option.None
+                    }
+                    .Date => {
+                        f.date = text.clone()
+                        f.errors.date = Option.None
+                    }
+                    .Time => {
+                        f.time = text.clone()
+                        f.errors.time = Option.None
+                    }
+                }
+            })
+            Effect.None
+        }
+        .SetHasTime { on } => {
+            update_form(mut s.modal, |mut f| {
+                f.has_time = on
+                if !on { f.errors.time = Option.None }
+            })
+            Effect.None
+        }
+        .SetYearly { on } => {
+            update_form(mut s.modal, |mut f| { f.yearly = on })
+            Effect.None
+        }
+        .SetFavorite { on } => {
+            update_form(mut s.modal, |mut f| {
+                f.favorite = on
+                f.errors.favorite = Option.None
+            })
+            Effect.None
+        }
+        .PickDesign { id } => {
+            update_form(mut s.modal, |mut f| { f.design = id.clone() })
+            Effect.None
+        }
+        .Save => {
+            let m = s.modal
+            s.modal = Modal.Closed
+            match move m {
+                .Closed => Effect.None
+                .Create { form } => {
+                    let ok = validate_and_save(mut s, true, "", mut form)
+                    if ok {
+                        Effect.Save
+                    } else {
+                        s.modal = Modal.Create { form: form }
+                        Effect.None
+                    }
+                }
+                .Edit { id, form, confirm_delete } => {
+                    let ok = validate_and_save(mut s, false, id.clone(), mut form)
+                    if ok {
+                        Effect.Save
+                    } else {
+                        s.modal = Modal.Edit { id: id, form: form, confirm_delete: confirm_delete }
+                        Effect.None
+                    }
+                }
+            }
+        }
+        .Cancel => {
+            s.modal = Modal.Closed
+            Effect.None
+        }
+        .RequestDelete => {
+            s.modal = match move s.modal {
+                .Edit { id, form, .. } => Modal.Edit { id: id, form: form, confirm_delete: true }
+                other => move other
+            }
+            Effect.None
+        }
+        .ConfirmDelete => {
+            let m = s.modal
+            s.modal = Modal.Closed
+            match move m {
+                .Edit { id, .. } => {
+                    if (try core.remove(s.items.view_of(), id)) is .Ok(next_items) {
+                        s.items = next_items
+                        return Effect.Save
+                    }
+                    Effect.None
+                }
+                other => {
+                    s.modal = move other
+                    Effect.None
+                }
+            }
+        }
     }
 }

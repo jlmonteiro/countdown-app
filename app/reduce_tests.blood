@@ -27,3 +27,241 @@ test "save failure sets the banner" {
     apply_save_result(mut s, true)
     assert s.banner == Option.Some(SAVE_ERR_BANNER)
 }
+
+test "open new has defaults" {
+    let s = State.new(sample_now()?)
+    let eff = reduce(mut s, Msg.OpenNew)
+    assert eff == Effect.None
+    match s.modal {
+        .Create { form } => {
+            assert form.title == ""
+            assert form.date == ""
+            assert !form.has_time
+            assert form.time == ""
+            assert !form.yearly
+            assert !form.favorite
+            assert form.design == "slate"
+        }
+        _ => assert false
+    }
+}
+
+test "open edit fills the form from the countdown" {
+    let s = State.new(sample_now()?)
+    let tm = Option.Some(std.time.TimeOfDay { hour: 9u8, minute: 5u8, second: 0u8, nano: 0u32 })
+    s.items.push(make_cd("id1", "Lisbon", 2027i32, 2u8, 15u8, tm, true, true, "dusk")?)
+    let eff = reduce(mut s, Msg.OpenEdit { id: "id1" })
+    assert eff == Effect.None
+    match s.modal {
+        .Edit { id, form, confirm_delete } => {
+            assert id == "id1"
+            assert !confirm_delete
+            assert form.title == "Lisbon"
+            assert form.date == "2027-02-15"
+            assert form.has_time
+            assert form.time == "09:05"
+            assert form.yearly
+            assert form.favorite
+            assert form.design == "dusk"
+        }
+        _ => assert false
+    }
+}
+
+test "save creates and returns Effect.Save" {
+    let s = State.new(sample_now()?)
+    s.clock_ns = 12345i64
+    let _ = reduce(mut s, Msg.OpenNew)
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Title, text: "Trip" })
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Date, text: "2027-02-15" })
+    let _ = reduce(mut s, Msg.SetHasTime { on: true })
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Time, text: "09:30" })
+    let _ = reduce(mut s, Msg.SetYearly { on: true })
+    let _ = reduce(mut s, Msg.SetFavorite { on: true })
+    let _ = reduce(mut s, Msg.PickDesign { id: "ember" })
+    let eff = reduce(mut s, Msg.Save)
+    assert eff == Effect.Save
+    assert s.modal is .Closed
+    assert s.items.len() == 1u64
+    assert s.items[0u64].title == "Trip"
+    assert s.items[0u64].design == "ember"
+    assert s.items[0u64].repeats_yearly
+    assert s.items[0u64].favorite
+    assert s.items[0u64].time.is_some()
+}
+
+test "save trims the title" {
+    let s = State.new(sample_now()?)
+    let _ = reduce(mut s, Msg.OpenNew)
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Title, text: "  Trip  " })
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Date, text: "2027-02-15" })
+    assert reduce(mut s, Msg.Save) == Effect.Save
+    assert s.items[0u64].title == "Trip"
+}
+
+test "empty and whitespace title is an inline error" {
+    let s = State.new(sample_now()?)
+    let _ = reduce(mut s, Msg.OpenNew)
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Title, text: "   " })
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Date, text: "2027-02-15" })
+    assert reduce(mut s, Msg.Save) == Effect.None
+    assert s.items.len() == 0u64
+    match s.modal {
+        .Create { form } => {
+            assert form.title == "   "
+            assert form.errors.title == Option.Some(core.CoreError.TitleEmpty.message())
+        }
+        _ => assert false
+    }
+}
+
+test "title of 100 chars saves, 101 errors" {
+    let s = State.new(sample_now()?)
+    let t100 = "aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff gggggggggg hhhhhhhhhh iiiiiiiiii j"
+    let _ = reduce(mut s, Msg.OpenNew)
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Title, text: "${t100}x" })
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Date, text: "2027-02-15" })
+    assert reduce(mut s, Msg.Save) == Effect.None
+    match s.modal {
+        .Create { form } => assert form.errors.title == Option.Some(core.CoreError.TitleTooLong.message())
+        _ => assert false
+    }
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Title, text: t100 })
+    assert reduce(mut s, Msg.Save) == Effect.Save
+
+    // 100-character multibyte title (100 'é' characters)
+    let mb = "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+    let _ = reduce(mut s, Msg.OpenNew)
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Title, text: mb })
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Date, text: "2027-02-15" })
+    assert reduce(mut s, Msg.Save) == Effect.Save
+}
+
+test "bad dates keep the form" {
+    let bad = Vec.new<str>()
+    bad.push("2027-02-30")
+    bad.push("2027-13-01")
+    bad.push("abc")
+    bad.push("")
+    let i = 0u64
+    while i < bad.len() {
+        let s = State.new(sample_now()?)
+        let _ = reduce(mut s, Msg.OpenNew)
+        let _ = reduce(mut s, Msg.FormChanged { field: Field.Title, text: "Trip" })
+        let _ = reduce(mut s, Msg.FormChanged { field: Field.Date, text: bad[i].clone() })
+        assert reduce(mut s, Msg.Save) == Effect.None
+        match s.modal {
+            .Create { form } => {
+                assert form.date == bad[i]
+                assert form.errors.date == Option.Some("Use YYYY-MM-DD")
+            }
+            _ => assert false
+        }
+        i += 1u64
+    }
+}
+
+test "has_time with empty or invalid time errors" {
+    let bad = Vec.new<str>()
+    bad.push("25:61")
+    bad.push("")
+    let i = 0u64
+    while i < bad.len() {
+        let s = State.new(sample_now()?)
+        let _ = reduce(mut s, Msg.OpenNew)
+        let _ = reduce(mut s, Msg.FormChanged { field: Field.Title, text: "Trip" })
+        let _ = reduce(mut s, Msg.FormChanged { field: Field.Date, text: "2027-02-15" })
+        let _ = reduce(mut s, Msg.SetHasTime { on: true })
+        let _ = reduce(mut s, Msg.FormChanged { field: Field.Time, text: bad[i].clone() })
+        assert reduce(mut s, Msg.Save) == Effect.None
+        match s.modal {
+            .Create { form } => {
+                assert form.time == bad[i]
+                assert form.errors.time == Option.Some("Use HH:MM")
+            }
+            _ => assert false
+        }
+        i += 1u64
+    }
+}
+
+test "all-day ignores the time text" {
+    let s = State.new(sample_now()?)
+    let _ = reduce(mut s, Msg.OpenNew)
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Title, text: "Trip" })
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Date, text: "2027-02-15" })
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Time, text: "bad-time" })
+    assert reduce(mut s, Msg.Save) == Effect.Save
+    assert s.items[0u64].time == Option.None
+}
+
+test "fifth favorite shows the core message and does not save" {
+    let s = State.new(sample_now()?)
+    s.items.push(make_cd("1", "A", 2027i32, 1u8, 1u8, Option.None, false, true, "slate")?)
+    s.items.push(make_cd("2", "B", 2027i32, 1u8, 2u8, Option.None, false, true, "slate")?)
+    s.items.push(make_cd("3", "C", 2027i32, 1u8, 3u8, Option.None, false, true, "slate")?)
+    s.items.push(make_cd("4", "D", 2027i32, 1u8, 4u8, Option.None, false, true, "slate")?)
+    let _ = reduce(mut s, Msg.OpenNew)
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Title, text: "E" })
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Date, text: "2027-02-15" })
+    let _ = reduce(mut s, Msg.SetFavorite { on: true })
+    assert reduce(mut s, Msg.Save) == Effect.None
+    assert s.items.len() == 4u64
+    match s.modal {
+        .Create { form } => assert form.errors.favorite == Option.Some(core.CoreError.TooManyFavorites.message())
+        _ => assert false
+    }
+}
+
+test "edit saves via update" {
+    let s = State.new(sample_now()?)
+    s.items.push(make_cd("id1", "Old", 2027i32, 1u8, 1u8, Option.None, false, false, "slate")?)
+    let _ = reduce(mut s, Msg.OpenEdit { id: "id1" })
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Title, text: "New" })
+    assert reduce(mut s, Msg.Save) == Effect.Save
+    assert s.items.len() == 1u64
+    assert s.items[0u64].id == "id1"
+    assert s.items[0u64].title == "New"
+    assert s.modal is .Closed
+}
+
+test "cancel closes without saving" {
+    let s = State.new(sample_now()?)
+    let _ = reduce(mut s, Msg.OpenNew)
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Title, text: "Trip" })
+    assert reduce(mut s, Msg.Cancel) == Effect.None
+    assert s.modal is .Closed
+    assert s.items.len() == 0u64
+}
+
+test "delete needs confirm" {
+    let s = State.new(sample_now()?)
+    s.items.push(make_cd("id1", "Old", 2027i32, 1u8, 1u8, Option.None, false, false, "slate")?)
+    let _ = reduce(mut s, Msg.OpenEdit { id: "id1" })
+    assert reduce(mut s, Msg.RequestDelete) == Effect.None
+    assert s.items.len() == 1u64
+    match s.modal {
+        .Edit { confirm_delete, .. } => assert confirm_delete
+        _ => assert false
+    }
+    assert reduce(mut s, Msg.ConfirmDelete) == Effect.Save
+    assert s.items.len() == 0u64
+    assert s.modal is .Closed
+}
+
+test "new_id never collides" {
+    let items = Vec.new<core.Countdown>()
+    items.push(make_cd("c100", "A", 2027i32, 1u8, 1u8, Option.None, false, false, "slate")?)
+    items.push(make_cd("c101", "B", 2027i32, 1u8, 2u8, Option.None, false, false, "slate")?)
+    let id = new_id(items.view_of(), 100i64)
+    assert id == "c102"
+}
+
+test "unknown design id is kept on edit save" {
+    let s = State.new(sample_now()?)
+    s.items.push(make_cd("id1", "Old", 2027i32, 1u8, 1u8, Option.None, false, false, "aurora-9")?)
+    let _ = reduce(mut s, Msg.OpenEdit { id: "id1" })
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Title, text: "New" })
+    assert reduce(mut s, Msg.Save) == Effect.Save
+    assert s.items[0u64].design == "aurora-9"
+}
