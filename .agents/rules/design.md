@@ -10,7 +10,7 @@ UI design for this project is done in FigCraft through its MCP server (declared 
 - Type is a size plus a built-in face (`FACE_LIGHT`, `REGULAR`, `SEMIBOLD`, `TABULAR_MONO`, ...), bound to the `Type size` and `Type face` variables. Not the `Display`/`Numeric` slots. Use `TABULAR_MONO` for numerals that must not shift width. Stand-in fonts in FigCraft are fine.
 - Dark theme only. Reserve a 40 pt top inset under the macOS title bar.
 - Icons are Unicode text glyphs (★ ☆ ↻ ✓); verified to render on macOS in every face, unverified on Windows. Do not introduce an icon set.
-- One resizable layout, default 960x640. Do not design a compact layout.
+- One resizable layout, default 960x640, verified down to 720 wide. Use flexible widths (fill) for cards and rows; a fixed 280 pt spotlight column; the hero numeral steps down by digit count via `size/hero`, `size/hero-3`, `size/hero-4`, `size/hero-5`. Do not design a compact layout.
 
 ## Files
 
