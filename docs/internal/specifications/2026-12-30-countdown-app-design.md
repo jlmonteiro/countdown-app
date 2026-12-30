@@ -50,7 +50,7 @@ Functional core, imperative shell, as a Blood workspace (`workspace.blood`) with
 
 ### 5.1 Data model
 
-`Countdown { id, title, date: Date, time: Option<TimeOfDay>, repeats_yearly: bool, favorite: bool }`. `date` is a local calendar date with no time zone: "Dec 25" means Dec 25 wherever the user is. A missing `time` is treated as 00:00.
+`Countdown { id, title, date: Date, time: Option<TimeOfDay>, repeats_yearly: bool, favorite: bool, design: str }`; `design` is an opaque id (designs spec §5.1), default `"slate"`. `Draft` is the same without `id`: what a form or a share code produces. `date` is a local calendar date with no time zone: "Dec 25" means Dec 25 wherever the user is. A missing `time` is treated as 00:00.
 
 ### 5.2 Next occurrence
 
@@ -61,6 +61,8 @@ Pure function of `(countdown, now)`:
 - **Feb 29:** in non-leap years the occurrence lands on **Feb 28**. This is a judgment call (the alternative is Mar 1); Feb 28 matches the common birthday convention.
 
 ### 5.3 Remaining time
+
+Superseded by the designs spec §5.2: all-day countdowns count calendar days (`AllDay { days }`); timed ones are an exact duration (`Timed { days, hours, minutes, seconds }`); `Passed` otherwise. As built in `core/remaining.blood`. The text below is the original rule for all-day countdowns.
 
 Calendar days between today and the occurrence date (so "tomorrow" always reads "1 day"). If 0 days: show hours and minutes when a time is set, otherwise "Today".
 
@@ -73,7 +75,7 @@ Calendar days between today and the occurrence date (so "tomorrow" always reads 
 ### 5.5 Rules and validation
 
 - At most **4 favorites**, enforced in `core`'s add/update operations (the UI cannot bypass it). Over the limit returns an error ("Unfavorite one first").
-- Title non-empty after trimming. Date must be valid (`std.time.date` rejects invalid ones). Past dates are allowed for one-offs.
+- Title non-empty after trimming and at most 100 characters (counted as characters, not bytes). Date must be valid (`std.time.date` rejects invalid ones). Past dates are allowed for one-offs.
 
 ### 5.6 Codec
 
@@ -91,6 +93,8 @@ JSON encode/decode with `std.json`. Dates as `YYYY-MM-DD`, times as `HH:MM`. Fil
 ### 6.2 State and messages
 
 State: `countdowns`, `pinned_hero` (session-only, empty at launch), `modal` (closed | create | edit(id) with draft), `banner`.
+
+Share codes (share-code spec): `CopyShareCode(id)` and `PasteShareCode` also exist, and the modal draft carries an `error` for a failed import. The clipboard lives on `ui.Window`, so `app` runs through `ui.Window.run_with` (window cloned into state) instead of `ui.app.run`.
 
 Messages: `OpenNew`, `OpenEdit(id)`, `FormChanged`, `Save`, `Cancel`, `Delete(id)` (with confirm), `ToggleFavorite(id)`, `PinHero(id)`, `Tick`.
 
@@ -137,10 +141,10 @@ Clicking the ★ on a card or row toggles favorite directly.
 
 ## 11. Build order
 
-1. Workspace skeleton (`core`, `app`); `blood check` and `blood test` pass.
-2. `core`: next-occurrence rules and tests.
-3. `core`: spotlight/hero ranking, favorite limit, tests.
-4. `core`: JSON codec and validation, tests.
+1. ~~Workspace skeleton (`core`, `app`); `blood check` and `blood test` pass.~~ Done.
+2. ~~`core`: next-occurrence rules and tests.~~ Done.
+3. ~~`core`: spotlight/hero ranking, favorite limit, tests.~~ Done (`hero` also takes `now`).
+4. ~~`core`: JSON codec and validation, tests~~ and share codes. Done.
 5. `app`: storage with round-trip test.
 6. `app`: static dashboard from fake data.
 7. `app`: modal form; create, edit, delete.
