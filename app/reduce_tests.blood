@@ -20,12 +20,32 @@ test "dismiss banner clears it" {
     assert s.banner == Option.None
 }
 
-test "save failure sets the banner" {
+test "a failed save sets the banner and a later good save clears it" {
     let s = State.new(sample_now()?)
     apply_save_result(mut s, false)
     assert s.banner == Option.Some(SAVE_ERR_BANNER)
     apply_save_result(mut s, true)
-    assert s.banner == Option.Some(SAVE_ERR_BANNER)
+    assert s.banner == Option.None
+}
+
+test "a good save leaves unrelated banners alone" {
+    let s = State.new(sample_now()?)
+    s.banner = Option.Some("Something else")
+    apply_save_result(mut s, true)
+    assert s.banner == Option.Some("Something else")
+}
+
+test "a failed delete tells the user instead of closing silently" {
+    let s = State.new(sample_now()?)
+    s.items.push(make_cd("id1", "Trip", 2027i32, 2u8, 15u8, Option.None, false, false, "slate")?)
+    let _ = reduce(mut s, Msg.OpenEdit { id: "id1" })
+    let _ = reduce(mut s, Msg.RequestDelete)
+    // The item vanished underneath the open modal.
+    s.items = Vec.new<core.Countdown>()
+    let eff = reduce(mut s, Msg.ConfirmDelete)
+    assert eff == Effect.None
+    assert s.modal is .Closed
+    assert s.banner == Option.Some(core.CoreError.message(core.CoreError.NotFound))
 }
 
 test "open new has defaults" {
@@ -331,7 +351,7 @@ test "paste of an invalid code leaves the form untouched and sets the message" {
         match s.modal {
             .Create { form } => {
                 assert form.title == "Typed"
-                assert form.notice == Option.Some(cases[j].1.clone())
+                assert form.notice == Option.Some(Notice { text: cases[j].1.clone(), ok: false })
             }
             _ => assert false
         }
@@ -339,7 +359,7 @@ test "paste of an invalid code leaves the form untouched and sets the message" {
     }
 }
 
-test "copy returns Effect.CopyText with a cd1: code and sets Copied" {
+test "copy returns Effect.CopyText with a cd1: code and claims nothing yet" {
     let s = State.new(sample_now()?)
     s.items.push(make_cd("id1", "Lisbon", 2027i32, 2u8, 15u8, Option.None, false, true, "ember")?)
     let _ = reduce(mut s, Msg.OpenEdit { id: "id1" })
@@ -351,7 +371,7 @@ test "copy returns Effect.CopyText with a cd1: code and sets Copied" {
         _ => assert false
     }
     match s.modal {
-        .Edit { form, .. } => assert form.notice == Option.Some("Copied")
+        .Edit { form, .. } => assert form.notice == Option.None
         _ => assert false
     }
 }
@@ -593,4 +613,60 @@ test "a non-tick message that does not change timing does not arm a tick" {
     let s = State.new(sample_now()?)
     s.items.push(make_cd("1", "AllDay", 2027i32, 1u8, 10u8, Option.None, false, false, "slate")?)
     assert next_tick(mut s, Option.None, false) == Option.None
+}
+
+fn edit_state_for_copy() -> State fails { std.Malformed } {
+    let s = State.new(sample_now()?)
+    s.items.push(make_cd("id1", "Lisbon", 2027i32, 2u8, 15u8, Option.None, false, true, "ember")?)
+    let _ = reduce(mut s, Msg.OpenEdit { id: "id1" })
+    s
+}
+
+fn edit_notice(s: State) -> Option<Notice> {
+    match s.modal {
+        .Edit { form, .. } => form.notice.clone()
+        _ => Option.None
+    }
+}
+
+test "a successful clipboard write shows Copied" {
+    let s = edit_state_for_copy()?
+    let eff = reduce(mut s, Msg.ClipboardWritten { ok: true })
+    assert eff == Effect.None
+    assert edit_notice(s) == Option.Some(Notice { text: COPIED_NOTICE, ok: true })
+}
+
+test "a failed clipboard write shows an error notice, not Copied" {
+    let s = edit_state_for_copy()?
+    let _ = reduce(mut s, Msg.ClipboardWritten { ok: false })
+    assert edit_notice(s) == Option.Some(Notice { text: COPY_ERR_NOTICE, ok: false })
+}
+
+test "a clipboard result with no open modal is ignored" {
+    let s = State.new(sample_now()?)
+    assert reduce(mut s, Msg.ClipboardWritten { ok: true }) == Effect.None
+    assert s.modal is .Closed
+}
+
+test "editing the form clears a stale copy notice" {
+    let s = edit_state_for_copy()?
+    let _ = reduce(mut s, Msg.ClipboardWritten { ok: true })
+    let _ = reduce(mut s, Msg.FormChanged { field: Field.Title, text: "Lisbon 2" })
+    assert edit_notice(s) == Option.None
+
+    let _ = reduce(mut s, Msg.ClipboardWritten { ok: true })
+    let _ = reduce(mut s, Msg.SetHasTime { on: true })
+    assert edit_notice(s) == Option.None
+
+    let _ = reduce(mut s, Msg.ClipboardWritten { ok: true })
+    let _ = reduce(mut s, Msg.SetYearly { on: true })
+    assert edit_notice(s) == Option.None
+
+    let _ = reduce(mut s, Msg.ClipboardWritten { ok: true })
+    let _ = reduce(mut s, Msg.SetFavorite { on: false })
+    assert edit_notice(s) == Option.None
+
+    let _ = reduce(mut s, Msg.ClipboardWritten { ok: true })
+    let _ = reduce(mut s, Msg.PickDesign { id: "dusk" })
+    assert edit_notice(s) == Option.None
 }

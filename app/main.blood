@@ -16,15 +16,19 @@ fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> need
         .None => ()
         .Save => {
             if guard_save(mut s) {
-                let ok = match try save(data_dir(), s.items.view_of()) {
-                    .Ok(_) => true
-                    .Err(_) => false
+                let ok = match data_dir() {
+                    .Some(dir) => match try save(dir, s.items.view_of()) {
+                        .Ok(_) => true
+                        .Err(_) => false
+                    }
+                    .None => false
                 }
                 apply_save_result(mut s, ok)
             }
         }
         .CopyText { text } => {
-            let _ = s.window.clipboard_write(text)
+            let ok = s.window.clipboard_write(text)
+            let _ = reduce(mut s, Msg.ClipboardWritten { ok: ok })
         }
         .ReadClipboard => {
             let txt = s.window.clipboard_read() ?? ""
@@ -37,7 +41,7 @@ fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> need
 pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.SystemFs, std.sys.SystemEnv, std.sys.Clock.Live } {
         let now = now_local() catch { std.sys.IoError { .. } => return 2u8 }
-        let loaded = load(data_dir())
+        let loaded = load_from(data_dir())
         let win = ui.Window.open(
             960.0,
             640.0,

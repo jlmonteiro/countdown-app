@@ -34,6 +34,8 @@ pub fn next_tick(mut s: State, tick_gen: Option<u64>, was_timed: bool) -> Option
 pub fn apply_save_result(mut s: State, ok: bool) {
     if !ok {
         s.banner = Option.Some(SAVE_ERR_BANNER)
+    } else if s.banner == Option.Some(SAVE_ERR_BANNER) {
+        s.banner = Option.None
     }
 }
 
@@ -155,9 +157,9 @@ priv fn validate_and_save(mut s: State, is_create: bool, edit_id: str, mut form:
                 .TitleEmpty => form.errors.title = Option.Some(e.message())
                 .TitleTooLong => form.errors.title = Option.Some(e.message())
                 .TooManyFavorites => form.errors.favorite = Option.Some(e.message())
-                .InvalidDesign => form.notice = Option.Some(e.message())
-                .DuplicateId => form.notice = Option.Some(e.message())
-                .NotFound => form.notice = Option.Some(e.message())
+                .InvalidDesign => form.notice = Option.Some(Notice { text: e.message(), ok: false })
+                .DuplicateId => form.notice = Option.Some(Notice { text: e.message(), ok: false })
+                .NotFound => form.notice = Option.Some(Notice { text: e.message(), ok: false })
             }
             false
         }
@@ -239,6 +241,7 @@ pub fn reduce(mut s: State, move msg: Msg) -> Effect {
         }
         .FormChanged { field, text } => {
             update_form(mut s.modal, |mut f| {
+                f.notice = Option.None
                 match field {
                     .Title => {
                         f.title = text.clone()
@@ -258,24 +261,26 @@ pub fn reduce(mut s: State, move msg: Msg) -> Effect {
         }
         .SetHasTime { on } => {
             update_form(mut s.modal, |mut f| {
+                f.notice = Option.None
                 f.has_time = on
                 if !on { f.errors.time = Option.None }
             })
             Effect.None
         }
         .SetYearly { on } => {
-            update_form(mut s.modal, |mut f| { f.yearly = on })
+            update_form(mut s.modal, |mut f| { f.notice = Option.None; f.yearly = on })
             Effect.None
         }
         .SetFavorite { on } => {
             update_form(mut s.modal, |mut f| {
+                f.notice = Option.None
                 f.favorite = on
                 f.errors.favorite = Option.None
             })
             Effect.None
         }
         .PickDesign { id } => {
-            update_form(mut s.modal, |mut f| { f.design = id.clone() })
+            update_form(mut s.modal, |mut f| { f.notice = Option.None; f.design = id.clone() })
             Effect.None
         }
         .Save => {
@@ -321,10 +326,13 @@ pub fn reduce(mut s: State, move msg: Msg) -> Effect {
             s.modal = Modal.Closed
             match move m {
                 .Edit { id, .. } => {
-                    if (try core.remove(s.items.view_of(), id)) is .Ok(next_items) {
-                        s.items = next_items
-                        reconcile_pin(mut s)
-                        return Effect.Save
+                    match try core.remove(s.items.view_of(), id) {
+                        .Ok(next_items) => {
+                            s.items = next_items
+                            reconcile_pin(mut s)
+                            return Effect.Save
+                        }
+                        .Err(e) => s.banner = Option.Some(e.message())
                     }
                     Effect.None
                 }
@@ -356,8 +364,13 @@ pub fn reduce(mut s: State, move msg: Msg) -> Effect {
             if code == "" {
                 return Effect.None
             }
-            update_form(mut s.modal, |mut f| { f.notice = Option.Some("Copied") })
             Effect.CopyText { text: code }
+        }
+        .ClipboardWritten { ok } => {
+            update_form(mut s.modal, |mut f| {
+                f.notice = Option.Some(Notice { text: if ok { COPIED_NOTICE } else { COPY_ERR_NOTICE }, ok: ok })
+            })
+            Effect.None
         }
         .PasteShareCode => Effect.ReadClipboard
         .ClipboardText { text } => {
@@ -380,7 +393,7 @@ pub fn reduce(mut s: State, move msg: Msg) -> Effect {
                 }
                 .Err(e) => {
                     update_form(mut s.modal, |mut f| {
-                        f.notice = Option.Some(e.message())
+                        f.notice = Option.Some(Notice { text: e.message(), ok: false })
                     })
                 }
             }

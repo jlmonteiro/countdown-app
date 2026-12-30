@@ -3,7 +3,20 @@ namespace app
 test "data_dir is under Application Support" {
     let m = std.sys.EnvMap.empty().set("HOME", "/Users/x")?
     provide { std.sys.Env.Fixed(move m) } {
-        let dir = data_dir()
-        assert dir == "/Users/x/Library/Application Support/countdown-app"
+        assert data_dir() == Option.Some("/Users/x/Library/Application Support/countdown-app")
+    }
+}
+
+test "data_dir is None when HOME is unset" {
+    let m = std.sys.EnvMap.empty()
+    provide { std.sys.Env.Fixed(move m) } {
+        assert data_dir() == Option.None
+    }
+}
+
+test "data_dir is None when HOME is empty" {
+    let m = std.sys.EnvMap.empty().set("HOME", "")?
+    provide { std.sys.Env.Fixed(move m) } {
+        assert data_dir() == Option.None
     }
 }

@@ -27,8 +27,18 @@ pub struct Form {
     favorite: bool
     design: str
     errors: FormErrors
-    notice: Option<str>
+    notice: Option<Notice>
 }
+
+/// A line of feedback under the modal header. `ok` picks the style; the text always says what happened.
+@derive(Eq)
+pub struct Notice {
+    text: str
+    ok: bool
+}
+
+pub const COPIED_NOTICE: str = "Copied"
+pub const COPY_ERR_NOTICE: str = "Couldn't copy to the clipboard"
 
 pub fn Form.empty() -> Form {
     Form {
@@ -77,6 +87,8 @@ pub enum Msg {
     CopyShareCode { id: str }
     PasteShareCode
     ClipboardText { text: str }
+    /// Result of the clipboard write, reported back by the shell.
+    ClipboardWritten { ok: bool }
     ToggleFavorite { id: str }
 }
 

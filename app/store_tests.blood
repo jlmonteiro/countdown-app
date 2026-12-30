@@ -223,3 +223,22 @@ test "a good backup, a missing file and a valid file all allow saving" {
         assert load(dir).safe_to_save
     }
 }
+
+test "no home folder blocks loading and saving with its own banner" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let loaded = load_from(Option.None)
+        assert loaded.items.len() == 0u64
+        assert loaded.banner == Option.Some(NO_HOME_BANNER)
+        assert !loaded.safe_to_save
+    }
+}
+
+test "load_from with a directory behaves like load" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let td = std.r#test.TempDir.new()?
+        defer td.close_quiet()
+        let loaded = load_from(Option.Some("${td.path()}/missing-dir"))
+        assert loaded.banner == Option.None
+        assert loaded.safe_to_save
+    }
+}

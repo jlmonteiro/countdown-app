@@ -1,8 +1,11 @@
 namespace app
 
-pub fn data_dir() -> str needs { std.sys.Env } {
-    let home = std.sys.Env.var_non_empty("HOME") ?? ""
-    "${home}/Library/Application Support/countdown-app"
+/// None when HOME is missing or empty: a path built from "" would point outside the user's home.
+pub fn data_dir() -> Option<str> needs { std.sys.Env } {
+    match std.sys.Env.var_non_empty("HOME") {
+        .Some(home) => Option.Some("${home}/Library/Application Support/countdown-app")
+        .None => Option.None
+    }
 }
 
 pub fn now_local() -> std.time.DateTime needs { std.sys.Clock } fails { std.sys.IoError } {

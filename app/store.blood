@@ -1,6 +1,7 @@
 namespace app
 
 pub const READ_ERR_BANNER: str = "Couldn't read your countdowns. A copy was kept as countdowns.json.bak."
+pub const NO_HOME_BANNER: str = "Couldn't find your home folder, so your countdowns can't be loaded or saved."
 pub const UNSAFE_BANNER: str = "Couldn't read or back up your countdowns. Changes won't be saved until this is fixed and the app is restarted."
 pub const SAVE_ERR_BANNER: str = "Couldn't save your changes."
 
@@ -21,6 +22,14 @@ priv fn keep_copy(file: str, bak: str) -> Loaded needs { std.sys.Fs } {
     match try std.sys.Fs.copy_file(file, bak) {
         .Ok(_) => empty_with(Option.Some(READ_ERR_BANNER), true)
         .Err(_) => empty_with(Option.Some(UNSAFE_BANNER), false)
+    }
+}
+
+/// Loads from the data directory, or blocks saving when there is none (no home folder).
+pub fn load_from(dir: Option<str>) -> Loaded needs { std.sys.Fs } {
+    match dir {
+        .Some(d) => load(d)
+        .None => empty_with(Option.Some(NO_HOME_BANNER), false)
     }
 }
 

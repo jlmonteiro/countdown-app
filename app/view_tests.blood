@@ -221,3 +221,39 @@ test "empty state offers New" {
     assert has_text(scene, "No countdowns yet")
     assert has_text(scene, "+ New countdown")
 }
+
+test "a copy failure notice is shown as text" {
+    let st = State.new(test_now()?)
+    st.items.push(make_cd("id1", "Trip", 2027i32, 2u8, 15u8, Option.None, false, false, "slate")?)
+    let _ = reduce(mut st, Msg.OpenEdit { id: "id1" })
+    let _ = reduce(mut st, Msg.ClipboardWritten { ok: false })
+    let scene = render_at(st, 960.0, 640.0)
+    assert has_text(scene, COPY_ERR_NOTICE)
+    assert !has_text(scene, COPIED_NOTICE)
+}
+
+test "a copy success notice is shown as text" {
+    let st = State.new(test_now()?)
+    st.items.push(make_cd("id1", "Trip", 2027i32, 2u8, 15u8, Option.None, false, false, "slate")?)
+    let _ = reduce(mut st, Msg.OpenEdit { id: "id1" })
+    let _ = reduce(mut st, Msg.ClipboardWritten { ok: true })
+    let scene = render_at(st, 960.0, 640.0)
+    assert has_text(scene, COPIED_NOTICE)
+}
+
+test "enter does not save while the delete confirmation is pending" {
+    let st = State.new(test_now()?)
+    st.items.push(make_cd("id1", "Trip", 2027i32, 2u8, 15u8, Option.None, false, false, "slate")?)
+    let _ = reduce(mut st, Msg.OpenEdit { id: "id1" })
+    let _ = reduce(mut st, Msg.FormChanged { field: Field.Title, text: "Edited" })
+    let _ = reduce(mut st, Msg.RequestDelete)
+    let scene = render_at(st.clone(), 960.0, 640.0)
+    let ev = ui.Input.Key { key: ui.KeyIn.Enter, mods: ui.Mods {} }
+    scene.input_with(mut st, ev, |s, mut v| { draw(s, mut v) }, |mut s, move m, move c| { let _ = reduce(mut s, move m); move c })
+    assert st.items.len() == 1u64
+    assert st.items[0u64].title == "Trip"
+    match st.modal {
+        .Edit { confirm_delete, .. } => assert confirm_delete
+        _ => assert false
+    }
+}
