@@ -500,3 +500,22 @@ test "pin is never written to the file" {
     let encoded = core.encode_file(s.items.view_of())
     assert !encoded.contains("pinned")
 }
+
+test "a new error replaces an older banner" {
+    let s = State.new(sample_now()?)
+    s.banner = Option.Some("Older error")
+    s.items.push(make_cd("1", "A", 2027i32, 1u8, 1u8, Option.None, false, true, "slate")?)
+    s.items.push(make_cd("2", "B", 2027i32, 1u8, 2u8, Option.None, false, true, "slate")?)
+    s.items.push(make_cd("3", "C", 2027i32, 1u8, 3u8, Option.None, false, true, "slate")?)
+    s.items.push(make_cd("4", "D", 2027i32, 1u8, 4u8, Option.None, false, true, "slate")?)
+    s.items.push(make_cd("5", "E", 2027i32, 1u8, 5u8, Option.None, false, false, "slate")?)
+    let _ = reduce(mut s, Msg.ToggleFavorite { id: "5" })
+    assert s.banner == Option.Some("Unfavorite one first")
+}
+
+test "dismiss removes the banner" {
+    let s = State.new(sample_now()?)
+    s.banner = Option.Some("Err")
+    let _ = reduce(mut s, Msg.DismissBanner)
+    assert s.banner == Option.None
+}

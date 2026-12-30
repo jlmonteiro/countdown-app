@@ -184,3 +184,40 @@ test "edit modal has copy, create modal has paste" {
     assert has_text(scene2, "Copy share code")
     assert !has_text(scene2, "Paste share code")
 }
+
+test "esc closes the modal" {
+    let st = State.new(test_now()?)
+    let _ = reduce(mut st, Msg.OpenNew)
+    let scene = render_at(st.clone(), 960.0, 640.0)
+    let ev = ui.Input.Key { key: ui.KeyIn.Escape, mods: ui.Mods {} }
+    scene.input_with(mut st, ev, |s, mut v| { draw(s, mut v) }, |mut s, move m, move c| { let _ = reduce(mut s, move m); move c })
+    assert st.modal is .Closed
+}
+
+test "enter saves the form" {
+    let st = State.new(test_now()?)
+    let _ = reduce(mut st, Msg.OpenNew)
+    let _ = reduce(mut st, Msg.FormChanged { field: Field.Title, text: "Trip" })
+    let _ = reduce(mut st, Msg.FormChanged { field: Field.Date, text: "2027-02-15" })
+    let scene = render_at(st.clone(), 960.0, 640.0)
+    let ev = ui.Input.Key { key: ui.KeyIn.Enter, mods: ui.Mods {} }
+    scene.input_with(mut st, ev, |s, mut v| { draw(s, mut v) }, |mut s, move m, move c| { let _ = reduce(mut s, move m); move c })
+    assert st.modal is .Closed
+    assert st.items.len() == 1u64
+}
+
+test "banner has text and a glyph" {
+    let st = State.new(test_now()?)
+    st.banner = Option.Some("Read err")
+    let scene = render_at(st, 960.0, 640.0)
+    assert has_text(scene, "!")
+    assert has_text(scene, "Read err")
+    assert has_text(scene, "Dismiss")
+}
+
+test "empty state offers New" {
+    let st = State.new(test_now()?)
+    let scene = render_at(st, 960.0, 640.0)
+    assert has_text(scene, "No countdowns yet")
+    assert has_text(scene, "+ New countdown")
+}
