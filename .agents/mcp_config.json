@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "figcraft": {
+      "type": "stdio",
+      "command": "figcraft-cli",
+      "args": [
+        "mcp",
+        "--automation-read-root",
+        "docs/design",
+        "--automation-write-root",
+        "docs/design"
+      ],
+      "env": {}
+    },
+    "openidea": {
+      "type": "stdio",
+      "command": "openidea",
+      "args": [
+        "--mcp-stdio",
+        "--project",
+        "."
+      ]
+    }
+  }
+}

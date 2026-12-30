@@ -25,7 +25,14 @@ npx skills install
 git config core.hooksPath .githooks
 ```
 
-3. (Optional, for UX design work) FigCraft's MCP server is declared in [`.mcp.json`](.mcp.json), so there is nothing to register. Launch `claude` from the repo root and approve the `figcraft` server when asked (check with `/mcp`). The server can only read and write inside `docs/design/`, and it expects to run from the repo root because the folders are relative paths. The config assumes the macOS install path `/Applications/FigCraft.app`.
+3. (Optional, for UX design work and IDE tools) MCP servers are declared once in [`.agents/mcp_config.json`](.agents/mcp_config.json), read by Antigravity directly and by Claude Code through the [`.mcp.json`](.mcp.json) symlink. Launch the agent from the repo root, since `docs/design` and `--project .` are relative paths, and approve the servers when asked (check with `/mcp` in Claude Code). The `figcraft` server can only read and write inside `docs/design/`.
+
+   The config uses bare command names, so put `figcraft-cli` and `openidea` on your `PATH` once per machine. On macOS, link them somewhere a GUI app also sees, such as `/opt/homebrew/bin` (Apple Silicon) or `/usr/local/bin` (Intel):
+
+```bash
+ln -s /Applications/FigCraft.app/Contents/MacOS/figcraft-cli /opt/homebrew/bin/figcraft-cli
+ln -s /Applications/OpenIDEA.app/Contents/MacOS/openidea /opt/homebrew/bin/openidea
+```
 
 To let agents drive the open FigCraft window, enable it in FigCraft under Preferences › AI agents. Otherwise the server runs without a window, confined to `docs/design/`.
 

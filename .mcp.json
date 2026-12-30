@@ -1,16 +1,1 @@
-{
-  "mcpServers": {
-    "figcraft": {
-      "type": "stdio",
-      "command": "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli",
-      "args": [
-        "mcp",
-        "--automation-read-root",
-        "docs/design",
-        "--automation-write-root",
-        "docs/design"
-      ],
-      "env": {}
-    }
-  }
-}
+.agents/mcp_config.json
