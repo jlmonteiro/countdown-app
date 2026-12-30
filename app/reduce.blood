@@ -1,0 +1,11 @@
+namespace app
+
+pub fn reduce(mut s: State, move msg: Msg) -> Effect {
+    match move msg {
+        .Tick => Effect.None
+        .DismissBanner => {
+            s.banner = Option.None
+            Effect.None
+        }
+    }
+}

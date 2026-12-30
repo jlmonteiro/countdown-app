@@ -1,0 +1,13 @@
+namespace app
+
+pub const TOP_INSET: f32 = 40.0
+pub const PAGE_PAD: f32 = 24.0
+pub const SECTION_GAP: f32 = 20.0
+
+pub fn dark_theme() -> ui.Theme {
+    ui.Theme.dark()
+}
+
+pub fn font_title() -> ui.Font {
+    ui.Font { size_pt: 22.0, face: ui.FACE_SEMIBOLD }
+}

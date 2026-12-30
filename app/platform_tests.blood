@@ -1,0 +1,9 @@
+namespace app
+
+test "data_dir is under Application Support" {
+    let m = std.sys.EnvMap.empty().set("HOME", "/Users/x")?
+    provide { std.sys.Env.Fixed(move m) } {
+        let dir = data_dir()
+        assert dir == "/Users/x/Library/Application Support/countdown-app"
+    }
+}

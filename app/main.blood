@@ -1,13 +1,40 @@
 namespace app
 
-pub fn greet() -> str {
-    "hello from app\n"
+fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> needs { ui.WindowHost, std.sys.Clock } {
+    if (try now_local()) is .Ok(dt) {
+        s.now = dt
+    }
+    let eff = reduce(mut s, move msg)
+    match move eff {
+        .None => ()
+        .Save => ()
+        .CopyText { .. } => ()
+        .ReadClipboard => ()
+    }
+    move cmds
 }
 
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
-    std.sys.Stdio.write_out(greet())?
-}
-
-test "greets" {
-    assert greet() == "hello from app\n"
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.SystemFs, std.sys.SystemEnv, std.sys.Clock.Live } {
+        let _ = data_dir()
+        let now = now_local() catch { std.sys.IoError { .. } => return 2u8 }
+        let win = ui.Window.open(
+            960.0,
+            640.0,
+            "Countdown",
+            ui.tokens.Theme.Dark,
+            ui.SurfaceMode.Standard { min_w_pt: 720.0, min_h_pt: 480.0 },
+        )
+        let scene = ui.Scene.open<Msg>(256u64, 960.0, 640.0)
+        let st = State.new(now)
+        st.window = win.clone()
+        win.run_with(
+            mut scene,
+            mut st,
+            50u64,
+            |s, mut v| { draw(s, mut v) },
+            |mut s, move m, move c| { on(mut s, move m, move c) },
+        )
+    }
+    0u8
 }

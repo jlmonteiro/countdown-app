@@ -1,0 +1,11 @@
+namespace app
+
+pub fn data_dir() -> str needs { std.sys.Env } {
+    let home = std.sys.Env.var_non_empty("HOME") ?? ""
+    "${home}/Library/Application Support/countdown-app"
+}
+
+pub fn now_local() -> std.time.DateTime needs { std.sys.Clock } fails { std.sys.IoError } {
+    let ts = std.time.Timestamp { ns: std.time.wall_ns() }
+    std.time.local(ts)?
+}

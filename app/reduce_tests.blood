@@ -1,0 +1,21 @@
+namespace app
+
+fn sample_now() -> std.time.DateTime fails { std.Malformed } {
+    std.time.DateTime {
+        date: std.time.date(2026i32, 12u8, 30u8)?,
+        time: std.time.TimeOfDay { hour: 12u8, minute: 0u8, second: 0u8, nano: 0u32 },
+    }
+}
+
+test "tick is a no-op effect" {
+    let s = State.new(sample_now()?)
+    assert reduce(mut s, Msg.Tick) == Effect.None
+}
+
+test "dismiss banner clears it" {
+    let s = State.new(sample_now()?)
+    s.banner = Option.Some("x")
+    let eff = reduce(mut s, Msg.DismissBanner)
+    assert eff == Effect.None
+    assert s.banner == Option.None
+}

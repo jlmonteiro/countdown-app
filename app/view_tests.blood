@@ -1,0 +1,37 @@
+namespace app
+
+fn has_text(scene: ui.Scene<Msg>, needle: str) -> bool {
+    let bytes = scene.slab.v.decl.bytes
+    let needle_bytes = std.bytes.of_str(needle)
+    if needle_bytes.len() == 0u64 { return true }
+    if bytes.len() < needle_bytes.len() { return false }
+    let i = 0u64
+    let limit = bytes.len() - needle_bytes.len()
+    while i <= limit {
+        let j = 0u64
+        let matched = true
+        while j < needle_bytes.len() {
+            if bytes[i + j] != needle_bytes[j] {
+                matched = false
+                break
+            }
+            j += 1u64
+        }
+        if matched { return true }
+        i += 1u64
+    }
+    false
+}
+
+test "header shows title and New" {
+    let now = std.time.DateTime {
+        date: std.time.date(2026i32, 12u8, 30u8)?,
+        time: std.time.TimeOfDay { hour: 12u8, minute: 0u8, second: 0u8, nano: 0u32 },
+    }
+    let st = State.new(now)
+    let scene = ui.Scene.open<Msg>(64u64, 960.0, 640.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_outline_with(st, mut shell, ui.OutlineText {}, |s, mut v| { draw(s, mut v) })
+    assert has_text(scene, "Countdowns")
+    assert has_text(scene, "+ New")
+}

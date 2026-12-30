@@ -1,0 +1,40 @@
+namespace app
+
+@derive(Copy)
+pub enum Modal {
+    Closed
+}
+
+@derive(Copy, Eq)
+pub enum Msg {
+    Tick
+    DismissBanner
+}
+
+@derive(Eq)
+pub enum Effect {
+    None
+    Save
+    CopyText { text: str }
+    ReadClipboard
+}
+
+pub struct State {
+    items: Vec<core.Countdown>
+    pinned: Option<str>
+    modal: Modal
+    banner: Option<str>
+    now: std.time.DateTime
+    window: ui.Window
+}
+
+pub fn State.new(now: std.time.DateTime) -> State {
+    State {
+        items: Vec.new<core.Countdown>(),
+        pinned: Option.None,
+        modal: Modal.Closed,
+        banner: Option.None,
+        now: now,
+        window: ui.Window.headless(.Dark),
+    }
+}
