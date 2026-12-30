@@ -29,27 +29,30 @@ Error and edge states (validation messages, the 4-favorite limit, delete confirm
 |---|---|
 | Direction | Dark, number-first: the day-count numeral is the visual center; one accent color; restrained type scale; generous spacing |
 | Window | Resizable with one layout; default 960×640; a ~720-wide frame is designed only to confirm nothing breaks; no compact layout |
-| Typography | Built-in font slots only: `Display` (hero numeral, titles), `Numeric` with tabular figures (counts), `Ui` (everything else). Stand-in fonts are used in FigCraft and the slot mapping is recorded in the token table |
-| Color | Semantic roles mapped to `ui`'s ink tokens (quiet, faint, accent, link, ok, warn, danger), not arbitrary hex values |
+| Typography | Native `ui.Style.font` is a size in pt plus a built-in face (`FACE_LIGHT`, `REGULAR`, `MEDIUM`, `SEMIBOLD`, `BOLD`, `MONO`, `TABULAR_MONO`); the `Display`/`Numeric`/`Ui` slots belong to the rich-text token system and are not used. Hero numeral: Light. Counts that change or align in lists: `TABULAR_MONO` (`tabular_digits` on Regular showed no effect in the spike). Titles: Semibold. Body and captions: Regular. Stand-in fonts are used in FigCraft; the face per role is recorded in the `Type face` variables |
+| Color | Semantic roles with the real values from `ui`: surfaces, text, muted, subtle and accent from `ui.Theme.dark()`; link, ok, warn and danger from the `ui.tokens` ink table. The accent is red, not blue. Danger is a pale red close to the accent hue, so errors need an icon or text, not color alone. Which palette default ink resolves to is still unverified |
+| Title bar | Content extends under the macOS title bar; reserve a 40 pt top inset |
 | Hero interaction | Small spotlight cards show a pointer cursor and a subtle hover highlight (`Style.hover_bg`); no permanent marker on the pinned card, because the hero position already indicates it |
 | Keyboard focus | `ui` defaults |
 
 ## 5. Build constraint
 
-Designs may use only what `ui.Style` can express: padding, background, border, color, font, radius, opacity (plus the documented overlay options). No gradients or shadows unless first verified in `ui`. Every token in FigCraft maps one-to-one onto a Blood token or `ui.Style` field.
+Designs may use only what `ui.Style` can express: padding, background, hover background, border, color, font, radius, opacity, gradient, drop shadow (`shadow_blur`, `shadow_dy`, `shadow_alpha`), plus the documented overlay options. Gradient and shadow were verified to render in a window spike (2026-12-30); use them sparingly in this flat dark design. Every token in FigCraft maps one-to-one onto a Blood token or `ui.Style` field.
 
 ## 6. Verified and unverified
 
 **Verified (from the installed toolchain and package sources):**
-- `ui` exposes semantic ink color tokens and `FontSlot` values `Ui`, `Display`, `Mono`, `Numeric`, `Serif`, `App(n)`, plus a tabular-numbers text flag.
+- `ui` exposes two dark palettes: `ui.Theme.dark()` and the `ui.tokens` ink/tone tables (values in `docs/internal/figcraft-notes.md`).
+- `ui.Style.font` takes a size and a `FACE_*` face; `FontSlot` (`Ui`, `Display`, `Mono`, `Numeric`, `Serif`, `App(n)`) is a separate rich-text token.
+- `Style.gradient` and `shadow_*` render (window spike, pixels). `FACE_TABULAR_MONO` gives equal digit widths.
 - `ui.app.run` opens a dark standard window; `WindowSpec.standard(w, h)` sets the initial size.
 - `Style.hover_bg` is documented.
 - Custom fonts are registered through `FontSpec` / `Runner.set_fonts` (multi-window `Runner` API); not used in v1.
 
 **Unverified (to confirm during implementation):**
 - Whether a minimum window size can be enforced (no field seen).
-- Which typefaces the built-in slots resolve to, and how the `Numeric` face looks at hero size.
-- Whether `ui` can draw gradients or shadows.
+- Which typeface the built-in faces resolve to (they look like a neutral grotesque; not identified), and whether `tabular_digits` can work on a non-mono face.
+- Which palette default `Style` ink resolves to, and hover behavior (not exercised).
 - Whether a light theme works (not needed: dark only).
 
 ## 7. Decisions log
@@ -59,5 +62,5 @@ Designs may use only what `ui.Style` can express: padding, background, border, c
 | Tokens plus three screens, not the full state set | Enough to build from; avoids polishing states that may change after seeing real rendering |
 | Dark only | `ui.app.run` is dark by default; a light theme is unverified and doubles design work |
 | One resizable layout | Right size of flexibility for a desktop utility; avoids a second layout |
-| Built-in font slots | The `Numeric` slot fits a number-first design; no bundled fonts or licensing; custom fonts can be added later |
+| Built-in faces (not slots) | Native `Style.font` exposes faces, not `Display`/`Numeric`; no bundled fonts or licensing; custom fonts can be added later. Corrected 2026-12-30 after reading the `ui` source |
 | Per-countdown colors rejected | Would add a color field to the approved data model and risk a busy dashboard |

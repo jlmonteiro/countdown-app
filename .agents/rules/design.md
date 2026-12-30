@@ -4,11 +4,11 @@ UI design for this project is done in FigCraft through its MCP server (declared 
 
 ## Constraints
 
-- Designs must be buildable with Blood's `ui` package. Use only what `ui.Style` can express: padding, background, border, color, font, radius, opacity (plus the documented overlay options). No gradients or shadows unless first verified in `ui`.
-- Every token in FigCraft maps one-to-one onto a Blood token or `ui.Style` field. Do not invent tokens that have no Blood counterpart.
-- Colors are semantic roles mapped to `ui` ink tokens (quiet, faint, accent, link, ok, warn, danger), not arbitrary hex values.
-- Fonts are the built-in slots only: `Display`, `Numeric` (tabular figures), `Ui`. Stand-in fonts in FigCraft are fine; record the slot mapping in the token table.
-- Dark theme only.
+- Designs must be buildable with Blood's `ui` package. Use only what `ui.Style` can express: padding, background, hover background, border, color, font, radius, opacity, gradient, drop shadow (both verified to render; use sparingly), plus the documented overlay options.
+- Every token in FigCraft maps one-to-one onto a Blood token or `ui.Style` field. Do not invent tokens that have no Blood counterpart. The FigCraft variable descriptions name the source.
+- Colors are semantic roles bound to the `Color` variables (real values from `ui.Theme.dark()` and the `ui.tokens` ink table), not arbitrary hex values. The accent is red; danger is a pale red, so never rely on color alone for errors.
+- Type is a size plus a built-in face (`FACE_LIGHT`, `REGULAR`, `SEMIBOLD`, `TABULAR_MONO`, ...), bound to the `Type size` and `Type face` variables. Not the `Display`/`Numeric` slots. Use `TABULAR_MONO` for numerals that must not shift width. Stand-in fonts in FigCraft are fine.
+- Dark theme only. Reserve a 40 pt top inset under the macOS title bar.
 - One resizable layout, default 960x640. Do not design a compact layout.
 
 ## Files
