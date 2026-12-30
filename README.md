@@ -25,14 +25,7 @@ npx skills install
 git config core.hooksPath .githooks
 ```
 
-3. (Optional, for UX design work) Register FigCraft's MCP server with Claude Code. Run from the repo root. `local` scope keeps the machine-specific absolute paths out of version control. The server can only read and write inside `docs/design/`:
-
-```bash
-claude mcp add --scope local figcraft -- \
-  /Applications/FigCraft.app/Contents/MacOS/figcraft-cli mcp \
-  --automation-read-root "$PWD/docs/design" \
-  --automation-write-root "$PWD/docs/design"
-```
+3. (Optional, for UX design work) FigCraft's MCP server is declared in [`.mcp.json`](.mcp.json), so there is nothing to register. Launch `claude` from the repo root and approve the `figcraft` server when asked (check with `/mcp`). The server can only read and write inside `docs/design/`, and it expects to run from the repo root because the folders are relative paths. The config assumes the macOS install path `/Applications/FigCraft.app`.
 
 To let agents drive the open FigCraft window, enable it in FigCraft under Preferences › AI agents. Otherwise the server runs without a window, confined to `docs/design/`.
 

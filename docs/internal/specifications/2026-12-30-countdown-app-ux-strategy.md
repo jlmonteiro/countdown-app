@@ -9,7 +9,7 @@ Define how the UX is designed before implementation: the tool, the deliverables,
 ## 2. Tooling
 
 - **Design tool:** FigCraft (native macOS app, Homebrew cask 0.21.0), driven from Claude Code through its MCP server (`figcraft-cli mcp`).
-- **Registration:** local scope (machine-specific paths stay out of version control); the server may read and write only inside `docs/design/`. The exact command is in the README.
+- **Registration:** declared in the committed `.mcp.json` (project scope), so every checkout gets it; each user approves it once on first launch. The server may read and write only inside `docs/design/`, given as relative paths (verified to work when the server runs from the repo root; running from elsewhere is unverified and would fail visibly because the folders must exist). The command path assumes the macOS install location.
 - **Design files:** stored in `docs/design/` and versioned.
 - **FigCraft ships no Claude skills.** Its MCP server exposes 27 tools and 8 prompts (`design_system`, `design_review`, `prototype_flow`, `implement_design`, `mobile_screen`, `landing_page`, `fix_comments`, `watch_comments`). There is no desktop-app prompt, so the dashboard is built with the tools directly. `implement_design` is generic and does not know Blood's `ui` primitives, so it is not used for code generation here.
 - **Product-name caution:** a Figma plugin also named "figcraft" exists; it is unrelated.
