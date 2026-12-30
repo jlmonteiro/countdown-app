@@ -74,3 +74,19 @@ test "yearly is never in the past" (seed: u64, mut t: std.Tape) {
         .Passed => { assert false }
     }
 }
+
+test "yearly with a future start date counts to that date, not an earlier year" {
+    let c = all_day(2029i32, 5u8, 1u8, true)?
+    assert next_occurrence(c, now()?) == Occurrence.At { at: at(2029i32, 5u8, 1u8, 0u8, 0u8, 0u8)? }
+    let leap = all_day(2028i32, 2u8, 29u8, true)?
+    assert next_occurrence(leap, now()?) == Occurrence.At { at: at(2028i32, 2u8, 29u8, 0u8, 0u8, 0u8)? }
+    let timed_future = cd(day(2027i32, 3u8, 10u8)?, Option.Some(hms(18u8, 0u8, 0u8)), true)
+    assert next_occurrence(timed_future, now()?) == Occurrence.At { at: at(2027i32, 3u8, 10u8, 18u8, 0u8, 0u8)? }
+}
+
+test "feb 29 yearly on feb 28 of a non-leap year is today" {
+    let c = all_day(2024i32, 2u8, 29u8, true)?
+    let n = at(2027i32, 2u8, 28u8, 23u8, 0u8, 0u8)?
+    assert next_occurrence(c, n) == Occurrence.At { at: at(2027i32, 2u8, 28u8, 0u8, 0u8, 0u8)? }
+    assert remaining(c, n) == Remaining.AllDay { days: 0i64 }
+}

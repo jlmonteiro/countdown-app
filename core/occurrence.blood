@@ -29,7 +29,8 @@ priv fn in_year(d: std.time.Date, year: i32) -> std.time.Date {
 
 /// Next occurrence of a countdown as seen at `now`.
 /// One-off: its own instant; passed once that instant is behind `now` (an all-day
-/// one-off stays current for the whole of its date). Yearly: never passed.
+/// one-off stays current for the whole of its date). Yearly: never passed; a start date
+/// still ahead is the first occurrence, afterwards the same month and day each year.
 pub fn next_occurrence(c: Countdown, now: std.time.DateTime) -> Occurrence {
     let time = time_or_midnight(c.time)
     let all_day = c.time.is_none()
@@ -42,6 +43,13 @@ pub fn next_occurrence(c: Countdown, now: std.time.DateTime) -> Occurrence {
         }
         return if past { Occurrence.Passed } else { Occurrence.At { at } }
     }
+    // A start date that has not arrived yet is itself the first occurrence.
+    let start_ahead = if all_day {
+        std.time.days_from_civil(c.date) >= std.time.days_from_civil(now.date)
+    } else {
+        wall_secs(std.time.DateTime { date: c.date, time }) >= wall_secs(now)
+    }
+    if start_ahead { return Occurrence.At { at: std.time.DateTime { date: c.date, time } } }
     let this_year = in_year(c.date, now.date.year)
     let behind = if all_day {
         std.time.days_from_civil(this_year) < std.time.days_from_civil(now.date)

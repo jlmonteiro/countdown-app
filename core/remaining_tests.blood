@@ -71,3 +71,11 @@ test "remaining agrees with next_occurrence about passed" {
     let c = timed(2027i32, 3u8, 10u8, 22u8, 0u8, 0u8)?
     assert (remaining(c, n()?) == Remaining.Passed) == (next_occurrence(c, n()?) == Occurrence.Passed)
 }
+
+test "known limitation: durations use wall-clock fields, DST is not modeled" {
+    // 2027-03-14 02:00 does not exist in US time (clocks jump to 03:00): the real gap
+    // between 01:00 and 04:00 is 2 hours, but core reports 3. Documented, not solved.
+    let c = timed(2027i32, 3u8, 14u8, 4u8, 0u8, 0u8)?
+    let now = at(2027i32, 3u8, 14u8, 1u8, 0u8, 0u8)?
+    assert remaining(c, now) == Remaining.Timed { days: 0i64, hours: 3i64, minutes: 0i64, seconds: 0i64 }
+}

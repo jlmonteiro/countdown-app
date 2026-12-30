@@ -179,3 +179,13 @@ test "decode never traps on arbitrary text" (seed: u64, mut t: std.Tape) {
         .Err(_) => {}
     }
 }
+
+test "a code wrapped across lines or padded with spaces still imports" {
+    let code = encode_share(lisbon()?)
+    let half = code.len() / 2u64
+    let a = std.text.from_utf8_slice(std.bytes.of_str(code)[0u64..half])?
+    let b = std.text.from_utf8_slice(std.bytes.of_str(code)[half..code.len()])?
+    assert decode_share("${a}\n${b}")?.title == "Lisbon trip"
+    assert decode_share("${a}\r\n  ${b}\n")?.title == "Lisbon trip"
+    assert decode_share("${a} ${b}")?.title == "Lisbon trip"
+}

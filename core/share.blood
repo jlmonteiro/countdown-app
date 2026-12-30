@@ -63,7 +63,8 @@ pub fn decode_share(text: str) -> Draft fails { ShareError } {
         if is_versioned_prefix(code) { fail .NewerVersion }
         fail .NotACode
     }
-    let body = code.replace(SHARE_PREFIX, "")
+    // Chat and email clients wrap long lines; the alphabet has no whitespace, so drop it.
+    let body = code.replace(SHARE_PREFIX, "").replace("\r", "").replace("\n", "").replace("\t", "").replace(" ", "")
     if body.is_empty() { fail .Damaged }
     let bytes = std.enc.base64_decode_vec_with(std.bytes.of_str(body), std.enc.Base64.UrlNoPad, std.enc.Base64Mode.Lenient) catch { _ => fail .Damaged }
     let json = bytes.into_str() catch { _ => fail .Damaged }
