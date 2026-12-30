@@ -1,6 +1,6 @@
 # Workspace and `core` (with share codes) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Build the Blood workspace skeleton and the pure `core` library: data model, validation, occurrence and remaining-time rules, spotlight/hero ranking, the favorites limit, the JSON file codec, and share-code encode/decode.
 
@@ -63,12 +63,12 @@ Layout follows what `blood new --workspace` and `blood new core --lib` produce; 
 **Interfaces:**
 - Produces: a workspace where `blood check`, `blood test`, `blood fmt`, `blood build` all succeed, and `app` depends on `core`.
 
-- [ ] **Step 1:** Scaffold with `blood new --workspace` then `blood new core --lib` and `blood new app`, then set `core/package.blood` to `caps: []`. Confirm the generated layout and note it if it differs from the File Structure paths.
-- [ ] **Step 2:** Write `test "core is reachable" { assert core.version() == 1u64 }` in `core/smoke_tests.blood` and run `blood test`. Expected: FAIL (`core.version` undefined).
-- [ ] **Step 3:** Implement `pub fn version() -> u64` in `core/model.blood` returning `1` (the file-format version; Task 7 reuses it as `FILE_VERSION`).
-- [ ] **Step 4:** Run `blood check`, `blood test`, `blood fmt`, `blood build`. Expected: all succeed, one test passes.
-- [ ] **Step 5:** Verify purity is enforced: temporarily add a `std.sys.Fs` read to `core` and confirm `blood check` rejects it, then remove it.
-- [ ] **Step 6: Commit** `chore: add workspace skeleton with core and app`.
+- [x] **Step 1:** Scaffold with `blood new --workspace` then `blood new core --lib` and `blood new app`, then set `core/package.blood` to `caps: []`. Confirm the generated layout and note it if it differs from the File Structure paths.
+- [x] **Step 2:** Write `test "core is reachable" { assert core.version() == 1u64 }` in `core/smoke_tests.blood` and run `blood test`. Expected: FAIL (`core.version` undefined).
+- [x] **Step 3:** Implement `pub fn version() -> u64` in `core/model.blood` returning `1` (the file-format version; Task 7 reuses it as `FILE_VERSION`).
+- [x] **Step 4:** Run `blood check`, `blood test`, `blood fmt`, `blood build`. Expected: all succeed, one test passes.
+- [x] **Step 5:** Verify purity is enforced: temporarily add a `std.sys.Fs` read to `core` and confirm `blood check` rejects it, then remove it.
+- [x] **Step 6: Commit** `chore: add workspace skeleton with core and app`.
 
 ---
 
@@ -89,16 +89,16 @@ Layout follows what `blood new --workspace` and `blood new core --lib` produce; 
   - `pub fn is_well_formed_design(id: str) -> bool`.
   - `pub fn validate_draft(d: Draft) -> Draft fails { CoreError }` — trimmed title, valid design, everything else unchanged.
 
-- [ ] **Step 1: Write failing tests** in `validate_tests.blood`:
+- [x] **Step 1: Write failing tests** in `validate_tests.blood`:
   - `"title is trimmed"`: `validate_title("  Lisbon trip \n")` is `"Lisbon trip"`.
   - `"blank title rejected"`: `""` and `"   \t"` fail with `TitleEmpty`.
   - `"title length counts characters"`: 100 × `"é"` accepted; 101 fails `TitleTooLong`.
   - `"design id rules"`: `"dusk"`, `"a"`, `"a-1"`, 32 × `"a"` well-formed; `""`, `"Dusk"`, `"a b"`, `"a_b"`, 33 × `"a"` not.
   - `"error messages"`: `CoreError.TooManyFavorites.message() == "Unfavorite one first"`.
-- [ ] **Step 2:** Run `blood test validate`. Expected: FAIL (items undefined).
-- [ ] **Step 3:** Implement the items above. Count characters with `chars()`, not `len()`.
-- [ ] **Step 4:** Run `blood test validate`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(core): add model and validation rules`.
+- [x] **Step 2:** Run `blood test validate`. Expected: FAIL (items undefined).
+- [x] **Step 3:** Implement the items above. Count characters with `chars()`, not `len()`.
+- [x] **Step 4:** Run `blood test validate`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(core): add model and validation rules`.
 
 ---
 
@@ -112,7 +112,7 @@ Layout follows what `blood new --workspace` and `blood new core --lib` produce; 
 
 Rules: one-off → its own date and time (missing time = 00:00); it is `Passed` only when that instant is strictly before `now`, **except** an all-day one-off (no time) whose date equals `now`'s date, which is `At` today. Yearly → same month and day in `now`'s year, else next year, never `Passed`; a yearly all-day countdown on today's date is `At` today. Feb 29 in a non-leap year → Feb 28.
 
-- [ ] **Step 1: Write failing tests** in `occurrence_tests.blood`, with `now = 2027-03-10 12:00`:
+- [x] **Step 1: Write failing tests** in `occurrence_tests.blood`, with `now = 2027-03-10 12:00`:
   - `"one-off in the future"` → `At` its datetime.
   - `"one-off in the past"` (2027-03-09) → `Passed`.
   - `"all-day one-off today is not passed"` (date 2027-03-10, no time) → `At` 2027-03-10 00:00.
@@ -123,10 +123,10 @@ Rules: one-off → its own date and time (missing time = 00:00); it is `Passed` 
   - `"feb 29 non-leap year lands on feb 28"` (2024-02-29 yearly, `now = 2027-01-05`) → `At` 2027-02-28.
   - `"feb 29 leap year keeps feb 29"` (`now = 2028-01-05`) → `At` 2028-02-29.
   - `test "yearly is never in the past" (seed: u64, mut t: std.Tape)`: random valid yearly countdown and `now` (years 1900-2100) → result is `At` with `at >= now` (comparing as the date, since all-day).
-- [ ] **Step 2:** Run `blood test occurrence`. Expected: FAIL.
-- [ ] **Step 3:** Implement. Use `std.time.is_leap` for the Feb 28 rule.
-- [ ] **Step 4:** Run `blood test occurrence`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(core): add next occurrence rules`.
+- [x] **Step 2:** Run `blood test occurrence`. Expected: FAIL.
+- [x] **Step 3:** Implement. Use `std.time.is_leap` for the Feb 28 rule.
+- [x] **Step 4:** Run `blood test occurrence`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(core): add next occurrence rules`.
 
 ---
 
@@ -140,7 +140,7 @@ Rules: one-off → its own date and time (missing time = 00:00); it is `Passed` 
 
 Rules: no time set → `AllDay { days }` where `days = days_from_civil(occurrence date) - days_from_civil(now date)` (tomorrow is 1, today is 0). Time set → `Timed` with the exact wall-clock duration split into parts (`hours` 0-23, `minutes` 0-59, `seconds` 0-59); `Passed` when the occurrence is `Passed`. At the exact target instant a timed countdown is `Timed` with all zeros. Wall-clock fields only: no DST or time zone handling in `core`.
 
-- [ ] **Step 1: Write failing tests** in `remaining_tests.blood`, `now = 2027-03-10 23:00:00`:
+- [x] **Step 1: Write failing tests** in `remaining_tests.blood`, `now = 2027-03-10 23:00:00`:
   - `"all-day tomorrow is 1 day"`: date 2027-03-11 → `AllDay { days: 1 }`; same-day → `AllDay { days: 0 }`.
   - `"timed one hour away across midnight"`: 2027-03-11 00:00 → `Timed { 0, 1, 0, 0 }` (not 1 day).
   - `"timed parts"`: 2027-03-12 01:02:03 with `now = 2027-03-10 23:00:00` → `Timed { 1, 2, 2, 3 }`.
@@ -148,10 +148,10 @@ Rules: no time set → `AllDay { days }` where `days = days_from_civil(occurrenc
   - `"all-day never carries a clock"`: a countdown without time never returns `Timed` (property over random inputs).
   - `test "timed parts recombine" (seed: u64, mut t: std.Tape)`: for random timed countdowns, `days*86400 + hours*3600 + minutes*60 + seconds == seconds_until(c, now)`, and every part is in range and non-negative.
   - `"remaining agrees with passed"`: `remaining == Passed` iff `next_occurrence == Passed`.
-- [ ] **Step 2:** Run `blood test remaining`. Expected: FAIL.
-- [ ] **Step 3:** Implement using `std.time.days_from_civil` and wall-clock seconds-of-day.
-- [ ] **Step 4:** Run `blood test remaining`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(core): add remaining time rules`.
+- [x] **Step 2:** Run `blood test remaining`. Expected: FAIL.
+- [x] **Step 3:** Implement using `std.time.days_from_civil` and wall-clock seconds-of-day.
+- [x] **Step 4:** Run `blood test remaining`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(core): add remaining time rules`.
 
 ---
 
@@ -168,17 +168,17 @@ Rules: no time set → `AllDay { days }` where `days = days_from_civil(occurrenc
 
 Ordering key is `seconds_until` ascending (soonest first); ties break by `id` ascending so output is deterministic. All-day countdowns use their 00:00 instant. Passed one-offs never appear in the spotlight and sort last in `others`.
 
-- [ ] **Step 1: Write failing tests** in `rank_tests.blood`:
+- [x] **Step 1: Write failing tests** in `rank_tests.blood`:
   - `"favorites first then soonest"`: 2 favorites (later dates) + 5 others → spotlight is both favorites (soonest first) then the 2 soonest non-favorites.
   - `"spotlight capped at 4"` and `"fewer than 4 items"` (3 items → 3).
   - `"passed one-offs excluded from spotlight, last in others"`.
   - `"equal instants tie-break by id"`.
   - `"hero is soonest of the spotlight"`; `"pin wins when still in spotlight"`; `"pin ignored when not in spotlight"`; `hero([], None) == None`.
   - `test "spotlight and others partition the input" (seed: u64, mut t: std.Tape)`: random lists (0-12 items, up to 4 favorites) → spotlight length ≤ 4, `spotlight ∪ others` has exactly the input ids with no duplicates, no passed one-off in spotlight.
-- [ ] **Step 2:** Run `blood test rank`. Expected: FAIL.
-- [ ] **Step 3:** Implement with `Vec.sort_by`.
-- [ ] **Step 4:** Run `blood test rank`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(core): add spotlight, list and hero ranking`.
+- [x] **Step 2:** Run `blood test rank`. Expected: FAIL.
+- [x] **Step 3:** Implement with `Vec.sort_by`.
+- [x] **Step 4:** Run `blood test rank`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(core): add spotlight, list and hero ranking`.
 
 ---
 
@@ -195,16 +195,16 @@ Ordering key is `seconds_until` ascending (soonest first); ties break by `id` as
   - `pub fn set_favorite(items: [Countdown], id: str, on: bool) -> Vec<Countdown> fails { CoreError }`.
   - `pub fn favorite_count(items: [Countdown]) -> u64`.
 
-- [ ] **Step 1: Write failing tests** in `library_tests.blood`:
+- [x] **Step 1: Write failing tests** in `library_tests.blood`:
   - `"add validates the draft"` (blank title → `TitleEmpty`); `"add stores the trimmed title"`.
   - `"fifth favorite rejected with the spec message"`: four favorites, `add` a fifth favorite → `TooManyFavorites`, and `.message() == "Unfavorite one first"`; the original list is unchanged.
   - `"update may keep an existing favorite"` (4 favorites, update one of them keeping `favorite: true` succeeds).
   - `"update cannot add a fifth favorite"`; `"set_favorite on/off"`; `"remove"`; `"unknown id is NotFound"`; `"duplicate id rejected"`.
   - `test "favorites never exceed 4" (seed: u64, mut t: std.Tape)`: a random sequence of add/update/set_favorite/remove (errors ignored) never leaves more than 4 favorites.
-- [ ] **Step 2:** Run `blood test library`. Expected: FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run `blood test library`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(core): add library operations with favorites limit`.
+- [x] **Step 2:** Run `blood test library`. Expected: FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run `blood test library`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(core): add library operations with favorites limit`.
 
 ---
 
@@ -218,7 +218,7 @@ Ordering key is `seconds_until` ascending (soonest first); ties break by `id` as
 
 Format: `{ "version": 1, "countdowns": [ {"id","title","date":"YYYY-MM-DD","time":"HH:MM" (optional),"repeats_yearly","favorite","design" (optional)} ] }`. Absent `design` decodes as `"slate"`; unknown extra fields are ignored; version other than 1 is `UnknownVersion`; any rule violation (blank title, bad design id, more than 4 favorites, duplicate ids, invalid date or time) is `Invalid`; non-JSON or wrong shapes are `Malformed`. Encode emits `design` always.
 
-- [ ] **Step 1: Write failing tests** in `codec_tests.blood`:
+- [x] **Step 1: Write failing tests** in `codec_tests.blood`:
   - `"round trip"`: a list with all-day, timed, yearly, favorite and a non-default design decodes equal to the input.
   - `"empty list round trip"`.
   - `"absent design decodes as slate"`; `"unknown design id preserved"` (`"aurora-9"` survives a round trip).
@@ -227,10 +227,10 @@ Format: `{ "version": 1, "countdowns": [ {"id","title","date":"YYYY-MM-DD","time
   - `"five favorites rejected"` (→ `Invalid { TooManyFavorites }`); `"duplicate ids rejected"`; `"blank title rejected"`; `"bad date"` (`"2027-02-30"` → `Invalid` or `Malformed`; pick one and assert it, documenting the choice in the test name).
   - `"not json" / "wrong shape"` → `Malformed`.
   - `test "round trip any valid list" (seed: u64, mut t: std.Tape)`.
-- [ ] **Step 2:** Run `blood test codec`. Expected: FAIL.
-- [ ] **Step 3:** Implement with `@derive(std.Json)` wire structs private to `codec.blood` (dates and times as strings parsed with `std.time.parse_date` and a small `HH:MM` parser) so `Countdown` stays free of codec concerns.
-- [ ] **Step 4:** Run `blood test codec`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(core): add JSON file codec`.
+- [x] **Step 2:** Run `blood test codec`. Expected: FAIL.
+- [x] **Step 3:** Implement with `@derive(std.Json)` wire structs private to `codec.blood` (dates and times as strings parsed with `std.time.parse_date` and a small `HH:MM` parser) so `Countdown` stays free of codec concerns.
+- [x] **Step 4:** Run `blood test codec`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(core): add JSON file codec`.
 
 ---
 
@@ -249,7 +249,7 @@ Format: `{ "version": 1, "countdowns": [ {"id","title","date":"YYYY-MM-DD","time
 
 Behavior (spec §4-§5): payload JSON keys `t` title, `d` date, `h` time (omitted when none), `y` repeats (omitted means false), `g` design (omitted or malformed means `"slate"`). `encode_share` emits `y` only when true; the favorite flag is never encoded and `decode_share` always returns `favorite: false`. Decode steps: trim; empty → `Empty`; longer than 1024 → `TooLong`; prefix `cd` + digit(s) + `:` other than `cd1:` → `NewerVersion`; no prefix → `NotACode`; base64url decode in `Base64Mode.Lenient`, failure or empty body → `Damaged`; invalid UTF-8, non-JSON or wrong types → `Damaged`; then `validate_draft`, failures → `Invalid`. Unknown JSON keys are ignored.
 
-- [ ] **Step 1: Write failing tests** in `share_tests.blood`:
+- [x] **Step 1: Write failing tests** in `share_tests.blood`:
   - `"encode produces the documented code"`: the draft `{ title: "Lisbon trip", date: 2027-02-15, time: 09:30, repeats_yearly: false, favorite: true, design: "dusk" }` encodes to a string starting `cd1:` that contains only `[A-Za-z0-9_-]` after the prefix, and whose decoded JSON has keys `t`, `d`, `h`, `g` only (no `y`, no favorite).
   - `"round trip drops favorite"`: decode of that code equals the draft with `favorite: false`.
   - `"unicode title"`: `"Lisbon trip é ★"` round trips (the spike measured a 106-character code for this draft).
@@ -261,10 +261,10 @@ Behavior (spec §4-§5): payload JSON keys `t` title, `d` date, `h` time (omitte
   - `"unknown keys ignored"` (`{"t":"x","d":"2027-02-15","z":1}` decodes).
   - `test "decode(encode(d)) == d" (seed: u64, mut t: std.Tape)`: random valid drafts with `favorite: false` and titles of 1-100 characters from a small mixed alphabet including multibyte characters.
   - `test "decode never traps" (seed: u64, mut t: std.Tape)`: random strings (0-1100 characters from `[A-Za-z0-9_+/=:- !@\n]` plus a few multibyte characters), with and without a `cd1:` prefix, always return `Ok` or an error value.
-- [ ] **Step 2:** Run `blood test share`. Expected: FAIL.
-- [ ] **Step 3:** Implement with `std.enc.base64_str(..., Base64.UrlNoPad)` and `std.enc.base64_decode_vec_with(..., Base64.UrlNoPad, Base64Mode.Lenient)` (verified in the spike). Use a private `@derive(std.Json)` wire struct for `{t, d, h, y, g}`. **Not verified:** that `std.json.decode` ignores unknown keys and reports wrong types as errors; if it does not, the tests above will show it and the implementer should read the payload through `std.json.Cursor` instead.
-- [ ] **Step 4:** Run `blood test share`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(core): add share code encode and decode`.
+- [x] **Step 2:** Run `blood test share`. Expected: FAIL.
+- [x] **Step 3:** Implement with `std.enc.base64_str(..., Base64.UrlNoPad)` and `std.enc.base64_decode_vec_with(..., Base64.UrlNoPad, Base64Mode.Lenient)` (verified in the spike). Use a private `@derive(std.Json)` wire struct for `{t, d, h, y, g}`. **Not verified:** that `std.json.decode` ignores unknown keys and reports wrong types as errors; if it does not, the tests above will show it and the implementer should read the payload through `std.json.Cursor` instead.
+- [x] **Step 4:** Run `blood test share`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(core): add share code encode and decode`.
 
 ---
 
@@ -272,7 +272,7 @@ Behavior (spec §4-§5): payload JSON keys `t` title, `d` date, `h` time (omitte
 
 **Files:** Modify `docs/internal/specifications/2026-12-30-countdown-app-design.md` (§5.1 add `design`; §5.3 point to the designs spec §5.2; §5.5 title limit 100; §6.2 messages `CopyShareCode(id)`, `PasteShareCode`, modal `error`; §3/§6 note that the app uses `ui.Window.run_with` rather than `ui.app.run` for clipboard access; §11 mark steps 1-4 done).
 
-- [ ] **Step 1:** Run `blood check`, `blood test`, `blood fmt`, `blood build`. Expected: all succeed; paste the test count into the commit body.
-- [ ] **Step 2:** Run `blood test --seeds 0:200` once. Expected: all property tests pass.
-- [ ] **Step 3:** Make the spec edits listed above, keeping every statement consistent with the code as built.
-- [ ] **Step 4: Commit** `docs: sync main spec with core and share code`.
+- [x] **Step 1:** Run `blood check`, `blood test`, `blood fmt`, `blood build`. Expected: all succeed; paste the test count into the commit body.
+- [x] **Step 2:** Run `blood test --seeds 0:200` once. Expected: all property tests pass.
+- [x] **Step 3:** Make the spec edits listed above, keeping every statement consistent with the code as built.
+- [x] **Step 4: Commit** `docs: sync main spec with core and share code`.

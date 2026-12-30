@@ -1,6 +1,6 @@
 # `app`: Shell, Storage, Dashboard, Form and Polish Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. In Antigravity: work the tasks strictly in order, one commit per task, and stop at every **Human checkpoint**.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking. In Antigravity: work the tasks strictly in order, one commit per task, and stop at every **Human checkpoint**.
 
 **Goal:** Turn the `app` placeholder into the working macOS countdown app: storage, hero dashboard with curated designs, create/edit/delete modal, favorites, hero pinning, live clock, share codes, empty state and error banner.
 
@@ -76,13 +76,13 @@ Adjust paths if `blood new` conventions differ, keeping one responsibility per f
 **Interfaces:**
 - Produces: a verified (or refuted) line, with the exact working call, for each item below. Later tasks cite these.
 
-- [ ] **Step 1: ui dependency and `run_with`.** In a throwaway workspace copy `app`'s manifest plus the `ui` / `ui.app` `Dep` lines from `blood guide ui`. Open a window with `ui.Window.open` + `ui.Scene`, run `Window.run_with(scene, state, wait_ms, draw, on)` with `window.clone()` in state, and an `on` declared `needs { ui.WindowHost, std.sys.Fs }`. Record the exact signatures that compile and whether the window opens at 960x640 (`WindowSpec.standard`).
-- [ ] **Step 2: Clipboard from a button.** In that spike add one button whose handler calls `clipboard_write("cd1:test")` and one that calls `clipboard_read()` into state. **Human checkpoint:** the user clicks both and confirms with `pbpaste`. If it fails, record the fallback from the share-code spec §8 (paste into a `TextField` with Cmd+V; show the code in a selectable field for Cmd+C) and say Task 5 must use it.
-- [ ] **Step 3: Recurring tick.** Verify `ui.Cmds.after` re-armed from `on` on a `Tick` message fires every 1 s for at least 30 s, and that `run_with`'s `wait_ms` does not starve it. Record redraw cost (frame time) at 1 s. If it is unusable, record the focused-window fallback (designs spec §5.5).
-- [ ] **Step 4: Local time.** Verify how to get "now" as `std.time.DateTime` (candidate: `std.time.local(Timestamp)` from `std.time.wall_ns()`; use `blood map --sig std.time` for the real conversion from `i64` ns to `Timestamp`). Record the working expression and that it returns the local wall clock.
-- [ ] **Step 5: Files.** With `std.r#test.TempDir` verify: `std.sys.Fs.write_atomic` creates the file; `Fs.create_dir` creates `countdown-app` when missing (and what it does when it exists); reading a file back to `str`; whether the stdlib has a rename or copy for the `.bak` file (`std.os.rename_bytes` needs `std.os.Libc`; if no clean `Fs` call exists, record that `.bak` is written by `write_atomic` of the bytes just read). Verify the same calls under `provide { std.sys.MemFs }`. Verify `$HOME` is readable through `std.sys.Env`.
-- [ ] **Step 6: Rendering.** Verify `ui.Gradient` accepts colors with alpha (scrims rely on it) and that `Style.overlay: true` blocks input to the layer behind. Note whether a minimum window size can be set.
-- [ ] **Step 7: Write `docs/internal/app-verification.md`** (one section per step: verified/refuted, exact call, date) and commit: `git add docs/internal/app-verification.md && git commit -m "docs(app): record app spike results"`.
+- [x] **Step 1: ui dependency and `run_with`.** In a throwaway workspace copy `app`'s manifest plus the `ui` / `ui.app` `Dep` lines from `blood guide ui`. Open a window with `ui.Window.open` + `ui.Scene`, run `Window.run_with(scene, state, wait_ms, draw, on)` with `window.clone()` in state, and an `on` declared `needs { ui.WindowHost, std.sys.Fs }`. Record the exact signatures that compile and whether the window opens at 960x640 (`WindowSpec.standard`).
+- [x] **Step 2: Clipboard from a button.** In that spike add one button whose handler calls `clipboard_write("cd1:test")` and one that calls `clipboard_read()` into state. **Human checkpoint:** the user clicks both and confirms with `pbpaste`. If it fails, record the fallback from the share-code spec §8 (paste into a `TextField` with Cmd+V; show the code in a selectable field for Cmd+C) and say Task 5 must use it.
+- [x] **Step 3: Recurring tick.** Verify `ui.Cmds.after` re-armed from `on` on a `Tick` message fires every 1 s for at least 30 s, and that `run_with`'s `wait_ms` does not starve it. Record redraw cost (frame time) at 1 s. If it is unusable, record the focused-window fallback (designs spec §5.5).
+- [x] **Step 4: Local time.** Verify how to get "now" as `std.time.DateTime` (candidate: `std.time.local(Timestamp)` from `std.time.wall_ns()`; use `blood map --sig std.time` for the real conversion from `i64` ns to `Timestamp`). Record the working expression and that it returns the local wall clock.
+- [x] **Step 5: Files.** With `std.r#test.TempDir` verify: `std.sys.Fs.write_atomic` creates the file; `Fs.create_dir` creates `countdown-app` when missing (and what it does when it exists); reading a file back to `str`; whether the stdlib has a rename or copy for the `.bak` file (`std.os.rename_bytes` needs `std.os.Libc`; if no clean `Fs` call exists, record that `.bak` is written by `write_atomic` of the bytes just read). Verify the same calls under `provide { std.sys.MemFs }`. Verify `$HOME` is readable through `std.sys.Env`.
+- [x] **Step 6: Rendering.** Verify `ui.Gradient` accepts colors with alpha (scrims rely on it) and that `Style.overlay: true` blocks input to the layer behind. Note whether a minimum window size can be set.
+- [x] **Step 7: Write `docs/internal/app-verification.md`** (one section per step: verified/refuted, exact call, date) and commit: `git add docs/internal/app-verification.md && git commit -m "docs(app): record app spike results"`.
 
 ---
 
@@ -102,12 +102,12 @@ Adjust paths if `blood new` conventions differ, keeping one responsibility per f
   - `pub fn data_dir() -> str needs { std.sys.Env }` and `pub fn now_local() -> std.time.DateTime needs { std.sys.Clock } fails { std.sys.IoError }` in `platform`.
   - `pub fn draw(s: State, mut v: ui.View<Msg>)` in `view_dashboard` (header: title "Countdowns" and a "+ New" button).
 
-- [ ] **Step 1: Tests.** `reduce_tests.blood`: `test "tick is a no-op effect"` (`reduce(state, Msg.Tick) == Effect.None`); `test "dismiss banner clears it"` (state with `banner: Some("x")` → `None`). `platform_tests.blood`: `test "data_dir is under Application Support"` asserts the string ends with `/Library/Application Support/countdown-app` (use `provide` an `Env.Fixed` with `HOME=/Users/x`; expected `/Users/x/Library/Application Support/countdown-app`). `view_tests.blood`: `test "header shows title and New"` using `ui.FakeShell {}`, `ui.Window.headless(.Dark)`, `ui.OutlineText {}`; assert the outline contains `Countdowns` and `+ New`.
-- [ ] **Step 2: Run** `blood test`. Expected: FAIL (items undefined).
-- [ ] **Step 3: Implement** the Interfaces above. `main()` opens the window at 960x640 titled `Countdown`, builds `State.new(now_local()?)`, runs `run_with`. `on` sets `s.now = now_local()` before `reduce` and performs the returned `Effect` (all `None` for now). Reserve the 40 pt top inset in `draw`. Remove the old `greet` stub and its test.
-- [ ] **Step 4: Run** `blood check`, `blood test`, `blood lint`, `blood build`. Expected: all pass.
-- [ ] **Step 5: Human checkpoint.** Run `cd app && blood run`. Expected: a dark 960x640 window with the header, no crash. (Needs `~/.blood/bin` on PATH and `app/` as the working directory.)
-- [ ] **Step 6: Commit** `feat(app): add app shell on run_with`.
+- [x] **Step 1: Tests.** `reduce_tests.blood`: `test "tick is a no-op effect"` (`reduce(state, Msg.Tick) == Effect.None`); `test "dismiss banner clears it"` (state with `banner: Some("x")` → `None`). `platform_tests.blood`: `test "data_dir is under Application Support"` asserts the string ends with `/Library/Application Support/countdown-app` (use `provide` an `Env.Fixed` with `HOME=/Users/x`; expected `/Users/x/Library/Application Support/countdown-app`). `view_tests.blood`: `test "header shows title and New"` using `ui.FakeShell {}`, `ui.Window.headless(.Dark)`, `ui.OutlineText {}`; assert the outline contains `Countdowns` and `+ New`.
+- [x] **Step 2: Run** `blood test`. Expected: FAIL (items undefined).
+- [x] **Step 3: Implement** the Interfaces above. `main()` opens the window at 960x640 titled `Countdown`, builds `State.new(now_local()?)`, runs `run_with`. `on` sets `s.now = now_local()` before `reduce` and performs the returned `Effect` (all `None` for now). Reserve the 40 pt top inset in `draw`. Remove the old `greet` stub and its test.
+- [x] **Step 4: Run** `blood check`, `blood test`, `blood lint`, `blood build`. Expected: all pass.
+- [x] **Step 5: Human checkpoint.** Run `cd app && blood run`. Expected: a dark 960x640 window with the header, no crash. (Needs `~/.blood/bin` on PATH and `app/` as the working directory.)
+- [x] **Step 6: Commit** `feat(app): add app shell on run_with`.
 
 ---
 
@@ -126,12 +126,12 @@ Adjust paths if `blood new` conventions differ, keeping one responsibility per f
   - Banner texts (constants): `"Couldn't read your countdowns. A copy was kept as countdowns.json.bak."` and `"Couldn't save your changes."`.
   - `Effect.Save` handling in `on`: calls `save(data_dir(), s.items)`; on failure sets `s.banner = Some("Couldn't save your changes.")`.
 
-- [ ] **Step 1: Failing tests** in `store_tests.blood` (use `TempDir` or `MemFs` per Task 0): `test "round trip"` (save 3 countdowns incl. timed, yearly, design `dusk`; `load` returns equal items, banner `None`); `test "missing file loads empty"` (banner `None`); `test "creates the directory on first save"`; `test "corrupt file is kept as bak and not overwritten"` (write `{not json`; `load` → empty + banner; `countdowns.json.bak` equals the original bytes; `countdowns.json` still equals the original bytes); `test "unknown version is kept as bak"` (`"version": 2`); `test "empty file"`; `test "five favorites file is rejected like corrupt"`; `test "save into a missing parent fails with an error value"` (no trap).
-- [ ] **Step 2: Run** `blood test store`. Expected: FAIL.
-- [ ] **Step 3: Implement** `load` and `save`. File name `countdowns.json`, backup `countdowns.json.bak` (rule: the first bad file is copied; an existing `.bak` is replaced). Use the call Task 0 verified for atomic write and for the copy.
-- [ ] **Step 4: Wire it.** `main()` calls `load(data_dir())` before opening the window and seeds `State` (items, banner). Add a `reduce` test `test "save effect is returned after a change"` later in Task 4; here only add `Effect.Save` handling in `on`. Add `test "save failure sets the banner"` in `reduce_tests.blood` against a helper `apply_save_result(mut s: State, ok: bool)` (pure) that `on` calls.
-- [ ] **Step 5: Run** `blood test store`, then the four checks. Expected: pass.
-- [ ] **Step 6: Commit** `feat(app): add storage with backup on bad files`.
+- [x] **Step 1: Failing tests** in `store_tests.blood` (use `TempDir` or `MemFs` per Task 0): `test "round trip"` (save 3 countdowns incl. timed, yearly, design `dusk`; `load` returns equal items, banner `None`); `test "missing file loads empty"` (banner `None`); `test "creates the directory on first save"`; `test "corrupt file is kept as bak and not overwritten"` (write `{not json`; `load` → empty + banner; `countdowns.json.bak` equals the original bytes; `countdowns.json` still equals the original bytes); `test "unknown version is kept as bak"` (`"version": 2`); `test "empty file"`; `test "five favorites file is rejected like corrupt"`; `test "save into a missing parent fails with an error value"` (no trap).
+- [x] **Step 2: Run** `blood test store`. Expected: FAIL.
+- [x] **Step 3: Implement** `load` and `save`. File name `countdowns.json`, backup `countdowns.json.bak` (rule: the first bad file is copied; an existing `.bak` is replaced). Use the call Task 0 verified for atomic write and for the copy.
+- [x] **Step 4: Wire it.** `main()` calls `load(data_dir())` before opening the window and seeds `State` (items, banner). Add a `reduce` test `test "save effect is returned after a change"` later in Task 4; here only add `Effect.Save` handling in `on`. Add `test "save failure sets the banner"` in `reduce_tests.blood` against a helper `apply_save_result(mut s: State, ok: bool)` (pure) that `on` calls.
+- [x] **Step 5: Run** `blood test store`, then the four checks. Expected: pass.
+- [x] **Step 6: Commit** `feat(app): add storage with backup on bad files`.
 
 ---
 
@@ -148,12 +148,12 @@ Adjust paths if `blood new` conventions differ, keeping one responsibility per f
   - `pub fn hero_size(digits: u64) -> f32` in `theme` (144 / 128 / 88 / 72 per Global Constraints); `pub fn digits_of(days: u64) -> u64`.
   - Dashboard sections in `view_dashboard`: hero card, three spotlight cards (fixed 280 pt column), "All others" list, passed one-offs dimmed at the bottom, empty state, banner area (rendered from `s.banner`, dismissible via `Msg.DismissBanner`).
 
-- [ ] **Step 1: Failing tests.** `designs_tests.blood`: `test "table matches the spec"` (three ids, names and every hex from Global Constraints); `test "unknown id falls back to slate"`. `theme_tests.blood`: `test "hero size steps by digits"` (`hero_size(1)==144`, `(2)==144`, `(3)==128`, `(4)==88`, `(5)==72`, `(7)==72`); `test "digits_of"` (0→1, 9→1, 10→2, 99999→5, 100000→6). `view_tests.blood` (headless outline text): `test "empty state when no countdowns"`; `test "one countdown shows hero only"`; `test "five countdowns show hero, three cards and one list row"`; `test "all-day hero shows days and no clock"`; `test "timed hero shows hrs min sec chips"`; `test "passed one-off sits last in the list"`; `test "100-character title does not panic"`; `test "banner renders its text and dismiss"`; `test "720 wide hides chips for a one-line clock"` (hero below 480 pt prints `08h 23m 41s` style text).
-- [ ] **Step 2: Run** `blood test`. Expected: FAIL.
-- [ ] **Step 3: Implement** tokens, designs and the dashboard. Follow the mockups in `docs/design/png/`; use only what `ui.Style` can express (padding, bg, hover_bg, border, color, font, radius, opacity, gradient, shadow). Hero: design gradient + two stacked scrim boxes, numeral left, title top-left, ★ ↻ markers top-right, date bottom-left; timed → three tabular-mono chips on the right. Spotlight cards: same design, no chips, pointer cursor and `hover_bg`; clicking sends `Msg.PinHero(id)` (reduce handles it in Task 6; here add the variant and a no-op arm). All widths `Fill` except the 280 pt column.
-- [ ] **Step 4: Run** the four checks. Expected: pass.
-- [ ] **Step 5: Human checkpoint.** `cd app && blood run` with a temporary hand-written `countdowns.json` in the data dir (3 timed, 2 all-day, 1 passed, one with `design: "ember"`). Compare with `docs/design/png/dashboard.png` and `dashboard-720.png` at 960 and 720 wide. Report any difference; do not "fix" the mockup.
-- [ ] **Step 6: Commit** `feat(app): add hero dashboard with curated designs`.
+- [x] **Step 1: Failing tests.** `designs_tests.blood`: `test "table matches the spec"` (three ids, names and every hex from Global Constraints); `test "unknown id falls back to slate"`. `theme_tests.blood`: `test "hero size steps by digits"` (`hero_size(1)==144`, `(2)==144`, `(3)==128`, `(4)==88`, `(5)==72`, `(7)==72`); `test "digits_of"` (0→1, 9→1, 10→2, 99999→5, 100000→6). `view_tests.blood` (headless outline text): `test "empty state when no countdowns"`; `test "one countdown shows hero only"`; `test "five countdowns show hero, three cards and one list row"`; `test "all-day hero shows days and no clock"`; `test "timed hero shows hrs min sec chips"`; `test "passed one-off sits last in the list"`; `test "100-character title does not panic"`; `test "banner renders its text and dismiss"`; `test "720 wide hides chips for a one-line clock"` (hero below 480 pt prints `08h 23m 41s` style text).
+- [x] **Step 2: Run** `blood test`. Expected: FAIL.
+- [x] **Step 3: Implement** tokens, designs and the dashboard. Follow the mockups in `docs/design/png/`; use only what `ui.Style` can express (padding, bg, hover_bg, border, color, font, radius, opacity, gradient, shadow). Hero: design gradient + two stacked scrim boxes, numeral left, title top-left, ★ ↻ markers top-right, date bottom-left; timed → three tabular-mono chips on the right. Spotlight cards: same design, no chips, pointer cursor and `hover_bg`; clicking sends `Msg.PinHero(id)` (reduce handles it in Task 6; here add the variant and a no-op arm). All widths `Fill` except the 280 pt column.
+- [x] **Step 4: Run** the four checks. Expected: pass.
+- [x] **Step 5: Human checkpoint.** `cd app && blood run` with a temporary hand-written `countdowns.json` in the data dir (3 timed, 2 all-day, 1 passed, one with `design: "ember"`). Compare with `docs/design/png/dashboard.png` and `dashboard-720.png` at 960 and 720 wide. Report any difference; do not "fix" the mockup.
+- [x] **Step 6: Commit** `feat(app): add hero dashboard with curated designs`.
 
 ---
 
@@ -171,11 +171,11 @@ Adjust paths if `blood new` conventions differ, keeping one responsibility per f
   - `pub fn new_id(items: [core.Countdown], clock_ns: i64) -> str` (unique; `"c"` + decimal ns, bumped until unused). `State` gains `clock_ns: i64`, set by `on` with `now_local`'s source.
   - `Save` returns `Effect.Save` on success and closes the modal; on any validation error returns `Effect.None`, keeps the modal and the typed text, and fills `errors` with `core`'s messages or `"Use YYYY-MM-DD"` / `"Use HH:MM"`.
 
-- [ ] **Step 1: Failing tests** in `reduce_tests.blood`: `test "open new has defaults"` (design `slate`, `has_time` false, empty fields); `test "open edit fills the form from the countdown"`; `test "save creates and returns Effect.Save"`; `test "save trims the title"`; `test "empty and whitespace title is an inline error"`; `test "title of 100 chars saves, 101 errors"` (also a 100-character multibyte title); `test "bad dates keep the form"` (`2027-02-30`, `2027-13-01`, `abc`, empty); `test "has_time with empty or invalid time errors"` (`25:61`, ``); `test "all-day ignores the time text"`; `test "fifth favorite shows the core message and does not save"`; `test "edit saves via update"`; `test "cancel closes without saving"`; `test "delete needs confirm"` (`RequestDelete` sets `confirm_delete`, `ConfirmDelete` removes and returns `Effect.Save`); `test "new_id never collides"`; `test "unknown design id is kept on edit save"`.
-- [ ] **Step 2: Run** `blood test reduce`. Expected: FAIL.
-- [ ] **Step 3: Implement** the types and the `reduce` arms. Validation goes through `core` only; the date text is parsed with `std.time.parse_date`, the time with `core.parse_hhmm`.
-- [ ] **Step 4: Run** `blood test reduce`, then the four checks. Expected: pass.
-- [ ] **Step 5: Commit** `feat(app): add form state and save, delete logic`.
+- [x] **Step 1: Failing tests** in `reduce_tests.blood`: `test "open new has defaults"` (design `slate`, `has_time` false, empty fields); `test "open edit fills the form from the countdown"`; `test "save creates and returns Effect.Save"`; `test "save trims the title"`; `test "empty and whitespace title is an inline error"`; `test "title of 100 chars saves, 101 errors"` (also a 100-character multibyte title); `test "bad dates keep the form"` (`2027-02-30`, `2027-13-01`, `abc`, empty); `test "has_time with empty or invalid time errors"` (`25:61`, ``); `test "all-day ignores the time text"`; `test "fifth favorite shows the core message and does not save"`; `test "edit saves via update"`; `test "cancel closes without saving"`; `test "delete needs confirm"` (`RequestDelete` sets `confirm_delete`, `ConfirmDelete` removes and returns `Effect.Save`); `test "new_id never collides"`; `test "unknown design id is kept on edit save"`.
+- [x] **Step 2: Run** `blood test reduce`. Expected: FAIL.
+- [x] **Step 3: Implement** the types and the `reduce` arms. Validation goes through `core` only; the date text is parsed with `std.time.parse_date`, the time with `core.parse_hhmm`.
+- [x] **Step 4: Run** `blood test reduce`, then the four checks. Expected: pass.
+- [x] **Step 5: Commit** `feat(app): add form state and save, delete logic`.
 
 ---
 
@@ -193,12 +193,12 @@ Adjust paths if `blood new` conventions differ, keeping one responsibility per f
   - `Form.notice` is `Some("Copied")` after a copy (text, not color alone); `Form.errors`-style import message stored in `Form.notice` as the `ShareError.message` on failure.
   - `pub fn modal(s: State, mut v: ui.View<Msg>)` in `view_modal`: overlay that blocks the dashboard; fields Title, Design (row of tiles, one per `all_designs()`, selected tile has a 2 pt accent border, name shown), Date, "set a time" toggle revealing Time, "repeats every year", "favorite"; inline errors under each field; buttons Save, Cancel, Delete (edit only, two-step confirm), "Copy share code" (edit only), "Paste share code" (create only). Follow `create-modal.png`, `create-modal-import-error.png`, `edit-modal.png`.
 
-- [ ] **Step 1: Failing tests.** `reduce_tests.blood`: `test "paste fills the form from a valid code"` (title, date, time, yearly, design set; `favorite` false); `test "paste of an invalid code leaves the form untouched and sets the message"` for `""` ("Clipboard is empty"), `"hello"`, `"cd2:abc"`, a truncated valid code, `cd1:` + junk, a code over 1024 characters; `test "copy returns Effect.CopyText with a cd1: code and sets Copied"`; `test "copy round trips through paste"`. `view_tests.blood`: `test "modal shows one tile per design with names"`; `test "time field hidden until the toggle"`; `test "errors render as text under their field"`; `test "delete asks for confirmation"`; `test "edit modal has copy, create modal has paste"`.
-- [ ] **Step 2: Run** `blood test`. Expected: FAIL.
-- [ ] **Step 3: Implement** the view and the reduce arms. In `main.blood`, `on` performs `CopyText` with `clipboard_write` and `ReadClipboard` with `clipboard_read`, then re-enters `reduce` with `ClipboardText`. If Task 0 refuted the button clipboard, use its recorded fallback instead and say so in the commit body.
-- [ ] **Step 4: Run** the four checks. Expected: pass.
-- [ ] **Step 5: Human checkpoint.** Run the app: create, edit, delete a countdown; copy a share code, then paste it into a new countdown; paste garbage and see the inline message; confirm the data file on disk changes after each save and survives a restart.
-- [ ] **Step 6: Commit** `feat(app): add create, edit, delete form with share codes`.
+- [x] **Step 1: Failing tests.** `reduce_tests.blood`: `test "paste fills the form from a valid code"` (title, date, time, yearly, design set; `favorite` false); `test "paste of an invalid code leaves the form untouched and sets the message"` for `""` ("Clipboard is empty"), `"hello"`, `"cd2:abc"`, a truncated valid code, `cd1:` + junk, a code over 1024 characters; `test "copy returns Effect.CopyText with a cd1: code and sets Copied"`; `test "copy round trips through paste"`. `view_tests.blood`: `test "modal shows one tile per design with names"`; `test "time field hidden until the toggle"`; `test "errors render as text under their field"`; `test "delete asks for confirmation"`; `test "edit modal has copy, create modal has paste"`.
+- [x] **Step 2: Run** `blood test`. Expected: FAIL.
+- [x] **Step 3: Implement** the view and the reduce arms. In `main.blood`, `on` performs `CopyText` with `clipboard_write` and `ReadClipboard` with `clipboard_read`, then re-enters `reduce` with `ClipboardText`. If Task 0 refuted the button clipboard, use its recorded fallback instead and say so in the commit body.
+- [x] **Step 4: Run** the four checks. Expected: pass.
+- [x] **Step 5: Human checkpoint.** Run the app: create, edit, delete a countdown; copy a share code, then paste it into a new countdown; paste garbage and see the inline message; confirm the data file on disk changes after each save and survives a restart.
+- [x] **Step 6: Commit** `feat(app): add create, edit, delete form with share codes`.
 
 ---
 
@@ -214,12 +214,12 @@ Adjust paths if `blood new` conventions differ, keeping one responsibility per f
   - `pub fn tick_delay_ms(s: State) -> u64`: `1000` when the hero is timed and visible, else `60000`.
   - `on` re-arms `ui.Cmds.after(tick_delay_ms(s), Msg.Tick)` after every `Tick`; the first tick is armed at startup.
 
-- [ ] **Step 1: Failing tests.** `test "toggle favorite saves"`; `test "fifth favorite shows Unfavorite one first"` and leaves items unchanged; `test "pin a spotlight item makes it the hero"`; `test "pin of a non-spotlight id is ignored"`; `test "pin is dropped when the item leaves the spotlight"` (unfavorite or delete it); `test "tick delay is 1000 for a timed hero, 60000 otherwise"`; `test "tick updates now and recomputes the hero"` (state at 23:59:59 then 00:00:00 flips a countdown to Passed or Today); `test "pin is never written to the file"` (`encode_file` output has no pin).
-- [ ] **Step 2: Run** `blood test`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Row and card ★ clicks send `ToggleFavorite`; spotlight cards send `PinHero`. Use the tick approach Task 0 verified.
-- [ ] **Step 4: Run** the four checks. Expected: pass.
-- [ ] **Step 5: Human checkpoint.** Run the app with a timed hero 90 s in the future; the seconds chip must count down once a second without jitter or visible redraw of other widgets, and the numeral/hero must switch to the passed state at zero.
-- [ ] **Step 6: Commit** `feat(app): add favorites, hero pinning and live tick`.
+- [x] **Step 1: Failing tests.** `test "toggle favorite saves"`; `test "fifth favorite shows Unfavorite one first"` and leaves items unchanged; `test "pin a spotlight item makes it the hero"`; `test "pin of a non-spotlight id is ignored"`; `test "pin is dropped when the item leaves the spotlight"` (unfavorite or delete it); `test "tick delay is 1000 for a timed hero, 60000 otherwise"`; `test "tick updates now and recomputes the hero"` (state at 23:59:59 then 00:00:00 flips a countdown to Passed or Today); `test "pin is never written to the file"` (`encode_file` output has no pin).
+- [x] **Step 2: Run** `blood test`. Expected: FAIL.
+- [x] **Step 3: Implement.** Row and card ★ clicks send `ToggleFavorite`; spotlight cards send `PinHero`. Use the tick approach Task 0 verified.
+- [x] **Step 4: Run** the four checks. Expected: pass.
+- [x] **Step 5: Human checkpoint.** Run the app with a timed hero 90 s in the future; the seconds chip must count down once a second without jitter or visible redraw of other widgets, and the numeral/hero must switch to the passed state at zero.
+- [x] **Step 6: Commit** `feat(app): add favorites, hero pinning and live tick`.
 
 ---
 
@@ -232,11 +232,11 @@ Adjust paths if `blood new` conventions differ, keeping one responsibility per f
 - Consumes: everything above.
 - Produces: final empty state per `docs/design/png/empty-state.png`; one `banner(s, v)` that renders `s.banner` (the read-failed, save-failed and favorite-limit texts) with a leading glyph, the text and a dismiss button (never color only); keyboard: Esc cancels the modal, Enter saves the form (via `v.key`).
 
-- [ ] **Step 1: Failing tests:** `test "esc closes the modal"`; `test "enter saves the form"`; `test "banner has text and a glyph"`; `test "a new error replaces an older banner"`; `test "dismiss removes the banner"`; `test "empty state offers New"`.
-- [ ] **Step 2: Run** `blood test`. Expected: FAIL.
-- [ ] **Step 3: Implement** the polish. Do not add anything not in the mockups or the spec.
-- [ ] **Step 4: Run** the four checks. Expected: pass.
-- [ ] **Step 5: Commit** `feat(app): add empty state, banners and keyboard shortcuts`.
+- [x] **Step 1: Failing tests:** `test "esc closes the modal"`; `test "enter saves the form"`; `test "banner has text and a glyph"`; `test "a new error replaces an older banner"`; `test "dismiss removes the banner"`; `test "empty state offers New"`.
+- [x] **Step 2: Run** `blood test`. Expected: FAIL.
+- [x] **Step 3: Implement** the polish. Do not add anything not in the mockups or the spec.
+- [x] **Step 4: Run** the four checks. Expected: pass.
+- [x] **Step 5: Commit** `feat(app): add empty state, banners and keyboard shortcuts`.
 
 ---
 
@@ -245,7 +245,7 @@ Adjust paths if `blood new` conventions differ, keeping one responsibility per f
 **Files:**
 - Modify: `docs/internal/specifications/2026-12-30-countdown-app-design.md`, `docs/internal/plans/2026-12-30-core-and-share-code.md` (tick completed checkboxes), this plan (tick completed checkboxes)
 
-- [ ] **Step 1:** From the repo root run `blood check`, `blood test`, `blood lint`, `blood build`; all must pass. Confirm `core/package.blood` still has `caps: []` and `grep -rn "needs" core/*.blood | grep -v _tests` shows no `std.sys` capability.
-- [ ] **Step 2:** Update the main spec: §3 (move verified items from Task 0 out of "not yet verified"), §6.1 (the write and backup calls actually used), §6.2 (`run_with`, `Effect` split), §6.3 (the tick that worked), §7 (designs, picker, clipboard), §11 (mark steps 5-9 done), and §5.1/§5.3/§6.3 sync noted in `...-designs.md` §8.
-- [ ] **Step 3: Human checkpoint.** Full manual pass against Review Focus 1-5: corrupt the data file, make the data directory unwritable (`chmod a-w`, then restore), type hostile form input, paste hostile codes, resize to 720.
-- [ ] **Step 4: Commit** `docs: sync spec with the built app`.
+- [x] **Step 1:** From the repo root run `blood check`, `blood test`, `blood lint`, `blood build`; all must pass. Confirm `core/package.blood` still has `caps: []` and `grep -rn "needs" core/*.blood | grep -v _tests` shows no `std.sys` capability.
+- [x] **Step 2:** Update the main spec: §3 (move verified items from Task 0 out of "not yet verified"), §6.1 (the write and backup calls actually used), §6.2 (`run_with`, `Effect` split), §6.3 (the tick that worked), §7 (designs, picker, clipboard), §11 (mark steps 5-9 done), and §5.1/§5.3/§6.3 sync noted in `...-designs.md` §8.
+- [x] **Step 3: Human checkpoint.** Full manual pass against Review Focus 1-5: corrupt the data file, make the data directory unwritable (`chmod a-w`, then restore), type hostile form input, paste hostile codes, resize to 720.
+- [x] **Step 4: Commit** `docs: sync spec with the built app`.

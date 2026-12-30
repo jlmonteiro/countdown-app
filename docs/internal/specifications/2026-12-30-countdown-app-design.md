@@ -35,7 +35,13 @@ A small, fast native desktop app to configure and view countdowns (trips, birthd
 | `std.time` provides `Date`, `TimeOfDay`, `DateTime`, `days_from_civil`, `add_months`, `is_leap`, `parse_date`, `local`, `wall_ns` | `blood map --sig std.time` |
 | `std.json` provides `@derive(std.Json)`, `encode`, `decode` | `blood guide std` |
 
-**Not yet verified** (to be confirmed during planning or implementation): atomic file rename API in the stdlib; `ui.Cmds.after` as a recurring tick; `std.time.local` behavior around time zones and DST; any date/time picker widget in `ui`; Windows toolchain and `ui` behavior.
+| `ui` (`Window.run_with`), `ui.app`, `ui.tokens` | Verified in Task 0 (`docs/internal/app-verification.md`) and built `app` |
+| `std.sys.Fs` (`write_atomic`, `copy_file`, `create_dir`, `read_regular_bounded`) | Verified in Task 0 (`TempDir` and `MemFs`) |
+| `ui.Cmds.after` recurring tick (1 s / 60 s) | Verified in Task 0 (`< 2 ms/frame`) and Task 6 |
+| `ui.Window.clipboard_write` / `clipboard_read` from button | Verified in Task 0 and Task 5 |
+| `ui.Gradient` with alpha and `Style.overlay` (`blocks_input: true`) | Verified in Task 0 and Task 5 |
+
+**Not yet verified:** `std.time.local` behavior around time zones and DST; any date/time picker widget in `ui`; Windows toolchain and `ui` behavior.
 
 ## 4. Architecture
 
@@ -50,7 +56,7 @@ Functional core, imperative shell, as a Blood workspace (`workspace.blood`) with
 
 ### 5.1 Data model
 
-`Countdown { id, title, date: Date, time: Option<TimeOfDay>, repeats_yearly: bool, favorite: bool, design: str }`; `design` is an opaque id (designs spec §5.1), default `"slate"`. `Draft` is the same without `id`: what a form or a share code produces. `date` is a local calendar date with no time zone: "Dec 25" means Dec 25 wherever the user is. A missing `time` is treated as 00:00.
+`Countdown { id, title, date: Date, time: Option<TimeOfDay>, repeats_yearly: bool, favorite: bool, design: str }`; `design` is an opaque id (1–32 chars of `[a-z0-9-]`, designs spec §5.1), default `"slate"`. Unknown well-formed ids are preserved on load/save and rendered as `"slate"`. `Draft` is the same without `id`: what a form or a share code produces. `date` is a local calendar date with no time zone: "Dec 25" means Dec 25 wherever the user is. A missing `time` is treated as 00:00.
 
 ### 5.2 Next occurrence
 
@@ -62,9 +68,7 @@ Pure function of `(countdown, now)`:
 
 ### 5.3 Remaining time
 
-Superseded by the designs spec §5.2: all-day countdowns count calendar days (`AllDay { days }`); timed ones are an exact duration (`Timed { days, hours, minutes, seconds }`); `Passed` otherwise. As built in `core/remaining.blood`. The text below is the original rule for all-day countdowns.
-
-Calendar days between today and the occurrence date (so "tomorrow" always reads "1 day"). If 0 days: show hours and minutes when a time is set, otherwise "Today".
+All-day countdowns count calendar days (`AllDay { days }`, 0 days reads `"Today"`); timed ones are an exact duration (`Timed { days, hours, minutes, seconds }`); `Passed` otherwise. As built in `core/remaining.blood`.
 
 ### 5.4 Spotlight and hero
 
@@ -85,32 +89,34 @@ JSON encode/decode with `std.json`. Dates as `YYYY-MM-DD`, times as `HH:MM`. Fil
 
 ### 6.1 Storage
 
-- **Location:** `~/Library/Application Support/countdown-app/countdowns.json` on macOS, resolved by one function in `platform`.
-- **Write:** temp file in the same directory, then rename over the target (atomic). The exact stdlib call is to be verified.
-- **Load:** missing file → empty list. Corrupt or unknown-version file → rename to `countdowns.json.bak`, start empty, show a banner. Never silently overwrite.
-- **Ids:** opaque; random, or counter in the file, whichever the stdlib makes simpler.
+- **Location:** `~/Library/Application Support/countdown-app/countdowns.json` on macOS, resolved by `platform.data_dir()`.
+- **Write:** `std.sys.Fs.write_atomic` (creates the directory with `std.sys.Fs.create_dir` on first save).
+- **Load:** missing file → empty list. Corrupt, empty, invalid-rule, or unknown-version file → copy to `countdowns.json.bak` via `std.sys.Fs.copy_file`, start empty, show a banner (`"Couldn't read your countdowns. A copy was kept as countdowns.json.bak."`). Never silently overwrite.
+- **Ids:** `"c"` + decimal `wall_ns()` bumped until unused (`new_id` in `app/reduce.blood`).
 
 ### 6.2 State and messages
 
-State: `countdowns`, `pinned_hero` (session-only, empty at launch), `modal` (closed | create | edit(id) with draft), `banner`.
+Elm-style split: all state transitions live in pure `reduce(mut State, move Msg) -> Effect` (`app/reduce.blood`); `on` (`app/main.blood`) updates `s.now` / `s.clock_ns` and performs `Effect.None | Save | CopyText | ReadClipboard`.
 
-Share codes (share-code spec): `CopyShareCode(id)` and `PasteShareCode` also exist, and the modal draft carries an `error` for a failed import. The clipboard lives on `ui.Window`, so `app` runs through `ui.Window.run_with` (window cloned into state) instead of `ui.app.run`.
+State: `items`, `pinned` (session-only, empty at launch), `modal` (`Closed | Create | Edit`), `banner`, `now`, `clock_ns`, `window` (`ui.Window`).
 
-Messages: `OpenNew`, `OpenEdit(id)`, `FormChanged`, `Save`, `Cancel`, `Delete(id)` (with confirm), `ToggleFavorite(id)`, `PinHero(id)`, `Tick`.
+Share codes (share-code spec): `CopyShareCode`, `PasteShareCode`, and `ClipboardText` also exist, and `Form.notice` holds `"Copied"` or import errors. The clipboard lives on `ui.Window`, so `app` runs through `ui.Window.run_with` (`window.clone()` in state) instead of `ui.app.run`.
 
-Each change goes through `core` for validation, then storage saves. If the save fails, the in-memory change is kept and a "Couldn't save" banner appears, so the user's input is never lost.
+Messages: `OpenNew`, `OpenEdit`, `FormChanged`, `SetHasTime`, `SetYearly`, `SetFavorite`, `PickDesign`, `Save`, `Cancel`, `RequestDelete`, `ConfirmDelete`, `ToggleFavorite`, `PinHero`, `Tick`, `DismissBanner`, `CopyShareCode`, `PasteShareCode`, `ClipboardText`.
+
+Each change goes through `core` for validation, then `Effect.Save` writes to disk. If the save fails, the in-memory change is kept and a `"Couldn't save your changes."` banner appears, so user input is never lost.
 
 ### 6.3 Clock
 
-`app` reads the real time and passes `now` to `core` on every draw. A per-minute `Tick` refreshes the display (`ui.Cmds.after`, to be verified).
+`app` reads the real time (`now_local()` via `std.time.local(Timestamp { ns: std.time.wall_ns() })`) and passes `now` to `core` on every draw. `on` re-arms `ui.Cmds.after(tick_delay_ms(s), Msg.Tick)`: every 1 s while a timed hero is visible, otherwise every 60 s.
 
 ## 7. UI
 
-**Dashboard (hero layout):** header (title, **+ New**); a large hero card (title, big day count, target date, ★ and ↻ markers); three smaller spotlight cards beside it, each clickable to pin as hero; an "All others" list below (title, days, ★ toggle, edit button); passed one-offs dimmed at the bottom. Empty state when there are no countdowns; fewer than 4 countdowns shows fewer cards. A dismissible banner area at the top reports storage errors.
+**Dashboard (hero layout):** header (title, **+ New**); a large hero card (design gradient + stacked scrims, title, big day count stepping by digit count, target date, ★ toggle, ↻ marker, `Edit`, and for timed heroes either 3 `hrs`/`min`/`sec` chips or a collapsed `08h 23m 41s` line below 480 pt); up to three smaller spotlight cards in a fixed 280 pt column, each clickable to pin as hero; an "All others" list below (title, days, ★ toggle, `Edit` button); passed one-offs dimmed at the bottom. Empty state when there are no countdowns; fewer than 4 countdowns shows fewer cards. A dismissible banner area at the top reports storage/favorite errors with a leading `!` glyph and `Dismiss` button.
 
-**Modal form:** title, date, "set a time" checkbox revealing the time field, "repeats every year", favorite; Save and Cancel, plus Delete (with confirm) when editing. Inline validation errors under each field. The overlay blocks input to the dashboard behind it. v1 uses plain text fields (`YYYY-MM-DD`, `HH:MM`) unless a suitable picker widget is found.
+**Modal form:** title, curated design picker (`Slate`, `Dusk`, `Ember` gradient tiles with 2 pt accent border on selection), date (`YYYY-MM-DD`), "Set a time" checkbox revealing the time field (`HH:MM`), "Repeats every year", "Favorite"; Save and Cancel (plus Esc/Enter shortcuts), Delete → Confirm delete when editing, "Copy share code" (edit) / "Paste share code" (create). Inline validation errors under each field. Full-viewport overlay (`blocks_input: true`) blocks input behind it.
 
-Clicking the ★ on a card or row toggles favorite directly.
+Clicking the ★ on the hero or a row toggles favorite directly.
 
 ## 8. Windows readiness (design rules only)
 
@@ -145,8 +151,8 @@ Clicking the ★ on a card or row toggles favorite directly.
 2. ~~`core`: next-occurrence rules and tests.~~ Done.
 3. ~~`core`: spotlight/hero ranking, favorite limit, tests.~~ Done (`hero` also takes `now`).
 4. ~~`core`: JSON codec and validation, tests~~ and share codes. Done.
-5. `app`: storage with round-trip test.
-6. `app`: static dashboard from fake data.
-7. `app`: modal form; create, edit, delete.
-8. `app`: favorites, hero pinning, minute tick.
-9. Polish: empty state, error banner.
+5. ~~`app`: storage with round-trip test.~~ Done.
+6. ~~`app`: static dashboard from fake data.~~ Done (from real `core` data).
+7. ~~`app`: modal form; create, edit, delete.~~ Done (with design picker and share codes).
+8. ~~`app`: favorites, hero pinning, minute tick.~~ Done (1 s timed / 60 s otherwise).
+9. ~~Polish: empty state, error banner.~~ Done (with Esc/Enter shortcuts).
