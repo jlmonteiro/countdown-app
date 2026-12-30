@@ -1,0 +1,82 @@
+namespace core
+
+pub fn favorite_count(items: [Countdown]) -> u64 {
+    let n = 0u64
+    loop (i: u64 = 0u64) {
+        if i >= items.len() { break }
+        if items[i].favorite { n += 1u64 }
+        continue(i + 1u64)
+    }
+    n
+}
+
+priv fn index_of(items: [Countdown], id: str) -> Option<u64> {
+    loop (i: u64 = 0u64) {
+        if i >= items.len() { return Option.None }
+        if items[i].id == id { return Option.Some(i) }
+        continue(i + 1u64)
+    }
+}
+
+priv fn from_draft(id: str, d: Draft) -> Countdown {
+    Countdown { id: id.clone(), title: d.title.clone(), date: d.date, time: d.time, repeats_yearly: d.repeats_yearly, favorite: d.favorite, design: d.design.clone() }
+}
+
+priv fn copy_list(items: [Countdown]) -> Vec<Countdown> {
+    let out = Vec.new<Countdown>()
+    loop (i: u64 = 0u64) {
+        if i >= items.len() { break }
+        out.push(items[i].clone())
+        continue(i + 1u64)
+    }
+    out
+}
+
+/// Adds a validated draft under `id`. The input list is not modified.
+pub fn add(items: [Countdown], d: Draft, id: str) -> Vec<Countdown> fails { CoreError } {
+    let v = validate_draft(d)?
+    if index_of(items, id).is_some() { fail .DuplicateId }
+    if v.favorite && favorite_count(items) >= MAX_FAVORITES { fail .TooManyFavorites }
+    let out = copy_list(items)
+    out.push(from_draft(id, v))
+    out
+}
+
+/// Replaces the countdown `id` with the draft. The favorites limit counts the other items.
+pub fn update(items: [Countdown], id: str, d: Draft) -> Vec<Countdown> fails { CoreError } {
+    let v = validate_draft(d)?
+    let at = match index_of(items, id) {
+        .Some(i) => i
+        .None => fail .NotFound
+    }
+    let others_fav = favorite_count(items) - (if items[at].favorite { 1u64 } else { 0u64 })
+    if v.favorite && others_fav >= MAX_FAVORITES { fail .TooManyFavorites }
+    let out = copy_list(items)
+    out[at] = from_draft(id, v)
+    out
+}
+
+pub fn remove(items: [Countdown], id: str) -> Vec<Countdown> fails { CoreError } {
+    let at = match index_of(items, id) {
+        .Some(i) => i
+        .None => fail .NotFound
+    }
+    let out = Vec.new<Countdown>()
+    loop (i: u64 = 0u64) {
+        if i >= items.len() { break }
+        if i != at { out.push(items[i].clone()) }
+        continue(i + 1u64)
+    }
+    out
+}
+
+pub fn set_favorite(items: [Countdown], id: str, on: bool) -> Vec<Countdown> fails { CoreError } {
+    let at = match index_of(items, id) {
+        .Some(i) => i
+        .None => fail .NotFound
+    }
+    if on && !items[at].favorite && favorite_count(items) >= MAX_FAVORITES { fail .TooManyFavorites }
+    let out = copy_list(items)
+    out[at] = Countdown { favorite: on, ..items[at].clone() }
+    out
+}

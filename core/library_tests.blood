@@ -1,0 +1,92 @@
+namespace core
+
+fn dr(title: str, fav: bool) -> Draft fails { std.Malformed } {
+    Draft { title: title.clone(), date: day(2027i32, 6u8, 1u8)?, time: Option.None, repeats_yearly: false, favorite: fav, design: "slate" }
+}
+
+fn lib_err(r: Result<Vec<Countdown>, CoreError>) -> Option<CoreError> {
+    match r {
+        .Ok(_) => Option.None
+        .Err(e) => Option.Some(e)
+    }
+}
+
+/// Four favorites f0..f3 plus one non-favorite n0.
+fn five() -> Vec<Countdown> fails { std.Malformed, CoreError } {
+    let l = Vec.new<Countdown>()
+    l = add(l, dr("f0", true)?, "f0")?
+    l = add(l, dr("f1", true)?, "f1")?
+    l = add(l, dr("f2", true)?, "f2")?
+    l = add(l, dr("f3", true)?, "f3")?
+    l = add(l, dr("n0", false)?, "n0")?
+    l
+}
+
+test "add validates the draft and stores the trimmed title" {
+    let empty = Vec.new<Countdown>()
+    assert lib_err(try add(empty, dr("   ", false)?, "a")) == Option.Some(CoreError.TitleEmpty)
+    let l = add(empty, dr("  Trip ", false)?, "a")?
+    assert l[0u64].title == "Trip"
+    assert l[0u64].id == "a"
+}
+
+test "fifth favorite is rejected with the spec message and the list is unchanged" {
+    let l = five()?
+    let r = try add(l, dr("f4", true)?, "f4")
+    assert lib_err(r) == Option.Some(CoreError.TooManyFavorites)
+    assert CoreError.TooManyFavorites.message() == "Unfavorite one first"
+    assert l.len() == 5u64
+    assert favorite_count(l) == 4u64
+}
+
+test "update may keep an existing favorite but cannot add a fifth" {
+    let l = five()?
+    let kept = update(l, "f0", dr("renamed", true)?)?
+    assert favorite_count(kept) == 4u64
+    assert kept[0u64].title == "renamed"
+    assert lib_err(try update(l, "n0", dr("n0", true)?)) == Option.Some(CoreError.TooManyFavorites)
+}
+
+test "set_favorite on and off" {
+    let l = five()?
+    assert lib_err(try set_favorite(l, "n0", true)) == Option.Some(CoreError.TooManyFavorites)
+    let off = set_favorite(l, "f0", false)?
+    assert favorite_count(off) == 3u64
+    let on = set_favorite(off, "n0", true)?
+    assert favorite_count(on) == 4u64
+    assert favorite_count(set_favorite(l, "f1", true)?) == 4u64
+}
+
+test "remove, unknown id, duplicate id" {
+    let l = five()?
+    assert remove(l, "n0")?.len() == 4u64
+    assert lib_err(try remove(l, "nope")) == Option.Some(CoreError.NotFound)
+    assert lib_err(try update(l, "nope", dr("x", false)?)) == Option.Some(CoreError.NotFound)
+    assert lib_err(try set_favorite(l, "nope", true)) == Option.Some(CoreError.NotFound)
+    assert lib_err(try add(l, dr("again", false)?, "n0")) == Option.Some(CoreError.DuplicateId)
+}
+
+test "favorites never exceed 4" (seed: u64, mut t: std.Tape) {
+    let l = Vec.new<Countdown>()
+    loop (i: u64 = 0u64) {
+        if i >= 40u64 { break }
+        let id = "id${t.pick(8u64)}"
+        let op = t.pick(4u64)
+        let fav = t.pick(2u64) == 1u64
+        let next = if op == 0u64 {
+            try add(l, dr("t", fav)?, id)
+        } else if op == 1u64 {
+            try update(l, id, dr("u", fav)?)
+        } else if op == 2u64 {
+            try set_favorite(l, id, fav)
+        } else {
+            try remove(l, id)
+        }
+        match next {
+            .Ok(v) => { l = v }
+            .Err(_) => {}
+        }
+        assert favorite_count(l) <= 4u64
+        continue(i + 1u64)
+    }
+}
