@@ -1,6 +1,8 @@
-# countdown-app
+# Countdown App
 
-A countdown application written in [Blood](https://blood-lang.org/).
+A simple native countdown application written in [Blood](https://blood-lang.org/).
+
+The purpose of this application was to explore blood features and ways of working.
 
 ## Prerequisites
 
