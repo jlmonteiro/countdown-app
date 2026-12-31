@@ -52,5 +52,4 @@ blood run     # Run the project
 
 - Agent instructions and SDD workflow: [`AGENTS.md`](AGENTS.md)
 - Specifications: `docs/internal/specifications/`
-- Implementation plans: `docs/internal/plans/`
 - UX design files (FigCraft): `docs/design/`
